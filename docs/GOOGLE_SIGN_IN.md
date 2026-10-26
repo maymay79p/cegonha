@@ -1,0 +1,34 @@
+# Google Sign-In no Cegonha
+
+O login com Google usa `@react-native-google-signin/google-signin`, portanto depende de código nativo e **não funciona dentro do Expo Go**.
+
+## Como testar
+
+1. Gere/instale uma Development Build Android com `npm run rebuild:android`.
+2. Depois da APK instalada, execute `npm run dev` para iniciar o Metro para o Development Client.
+3. Abra o Cegonha instalado e use **Continuar com Google**.
+
+Uma APK `preview` (`npm run build:final:android`) também pode executar o login sem Metro.
+
+## O que o repositório valida automaticamente
+
+Execute `npm run check:google-auth`. A checagem confirma:
+
+- package Android `com.maymay79p.cegonha`;
+- plugin nativo Google Sign-In no `app.json`;
+- dependência `@react-native-google-signin/google-signin`;
+- Web Client ID e Android Client ID pertencentes ao mesmo projeto OAuth/Firebase;
+- número do projeto Firebase coerente;
+- perfis EAS `development` e `preview` configurados para APK.
+
+## O que precisa estar correto no Firebase/Google Cloud
+
+Esses itens ficam fora do Git e não podem ser provados apenas pelo código:
+
+- provedor **Google** habilitado em Firebase Authentication;
+- cliente OAuth Android com package `com.maymay79p.cegonha`;
+- SHA-1 da chave que assinou **a APK que está sendo testada** cadastrada nesse cliente/projeto.
+
+Cada chave de assinatura pode ter um SHA-1 diferente (Development Build EAS, preview/release, debug local, Play App Signing). Se a APK compila mas o Google retorna `DEVELOPER_ERROR`/código 10, confira primeiro package + SHA-1.
+
+O Web Client ID usado pelo aplicativo é o que permite obter o `idToken`; esse token é convertido em credencial do Firebase pelo `GoogleAuthProvider`.
