@@ -90,7 +90,7 @@ export default function Detalhes({route,navigation}:any){
 
   async function retirar(){
     if(!ehPortaria)return;
-    if(!temCodigo){Alert.alert('Código indisponível','Esta encomenda antiga precisa de regularização pela administração.');return;}
+    if(!temCodigo){Alert.alert('Código indisponível','Esta encomenda antiga não tem um código de retirada. Peça ajuda ao responsável pelo Cegonha.');return;}
     if(codigoDigitado.replace(/\D/g,'').length!==6){
       Alert.alert('Código obrigatório','Digite os 6 dígitos apresentados pelo morador.');
       return;
@@ -118,7 +118,7 @@ export default function Detalhes({route,navigation}:any){
           Alert.alert('Portaria avisada','Sua retirada foi informada. Mostre o código de retirada à portaria para ela confirmar no sistema.');
         }catch(e:any){
           const codigo=String(e?.code||'');
-          Alert.alert('Não foi possível informar',codigo.includes('permission-denied')?'Esta solicitação já pode ter sido enviada ou as regras do Firestore ainda não foram publicadas.':e?.message||'Tente novamente.');
+          Alert.alert('Não foi possível informar',codigo.includes('permission-denied')?'Este pedido pode já ter sido enviado. Confira os detalhes da entrega e tente novamente.':e?.message||'Tente novamente.');
         }finally{setLoading(false);}
       }},
     ]);
@@ -140,7 +140,7 @@ export default function Detalhes({route,navigation}:any){
           Alert.alert('Contestação enviada','A portaria foi notificada e a contestação ficou registrada no sistema.');
         }catch(e:any){
           const codigo=String(e?.code||'');
-          Alert.alert('Não foi possível contestar',codigo.includes('permission-denied')?'Esta contestação já pode ter sido registrada ou as regras do Firestore ainda não foram publicadas.':e?.message||'Tente novamente.');
+          Alert.alert('Não foi possível contestar',codigo.includes('permission-denied')?'Este problema pode já ter sido informado. Confira os detalhes da entrega e tente novamente.':e?.message||'Tente novamente.');
         }finally{setLoading(false);}
       }},
     ]);
@@ -179,7 +179,7 @@ export default function Detalhes({route,navigation}:any){
         <View style={{flex:1}}><Text style={styles.codeLabel}>CÓDIGO DE RETIRADA</Text><Text style={styles.pickupCode}>{codigoExibido}</Text><Text style={styles.codeHelp}>Mostre estes 6 dígitos à portaria no momento da entrega. Toque para copiar.</Text></View>
       </TouchableOpacity>}
 
-      {ehMorador&&!temCodigo&&!retiradaConfirmada&&<View style={styles.legacyCard}><Ionicons name="information-circle-outline" size={20} color={colors.info}/><Text style={styles.legacyText}>Esta encomenda foi cadastrada antes do código de retirada. A portaria poderá concluir a retirada pelo fluxo antigo.</Text></View>}
+      {ehMorador&&!temCodigo&&!retiradaConfirmada&&<View style={styles.legacyCard}><Ionicons name="information-circle-outline" size={20} color={colors.info}/><Text style={styles.legacyText}>Esta encomenda antiga ainda não tem um código de retirada. Procure a portaria para pedir ajuda.</Text></View>}
 
       {!!solicitacaoRetirada&&<View style={[styles.interactionCard,{borderColor:colors.info}]}>
         <Ionicons name={retiradaConfirmada?'checkmark-circle-outline':'hand-right-outline'} size={22} color={retiradaConfirmada?colors.success:colors.info}/>
@@ -206,7 +206,7 @@ export default function Detalhes({route,navigation}:any){
 
     <Modal visible={modalRetirada} transparent animationType={movimentoReduzido?'none':'fade'} onRequestClose={()=>!loading&&setModalRetirada(false)}>
       <View style={styles.modalBackdrop}><ScrollView style={styles.modalCard} contentContainerStyle={{padding:18}} keyboardShouldPersistTaps="handled">
-        <View style={styles.modalTop}><View style={{flex:1}}><Text style={styles.modalTitle}>Confirmar retirada</Text><Text style={styles.modalHelp}>{temCodigo?'Digite o código de 6 dígitos mostrado no celular do morador.':'Registro antigo sem código de retirada. Confirme os dados do morador antes de continuar.'}</Text></View><TouchableOpacity onPress={()=>setModalRetirada(false)} disabled={loading}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
+        <View style={styles.modalTop}><View style={{flex:1}}><Text style={styles.modalTitle}>Confirmar retirada</Text><Text style={styles.modalHelp}>{temCodigo?'Digite o código de 6 dígitos mostrado no celular do morador.':'Esta encomenda não tem um código de retirada. Peça ajuda ao responsável pelo Cegonha.'}</Text></View><TouchableOpacity onPress={()=>setModalRetirada(false)} disabled={loading}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         {temCodigo&&<TextInput style={styles.codeInput} placeholder="000000" keyboardType="number-pad" value={codigoDigitado} onChangeText={v=>setCodigoDigitado(v.replace(/\D/g,'').slice(0,6))} maxLength={6}/>} 
         <TextInput style={styles.receiverInput} placeholder="Quem retirou? (opcional)" value={recebedorNome} onChangeText={setRecebedorNome} maxLength={120}/>
         <Text style={styles.receiverHelp}>Se outra pessoa estiver retirando a encomenda, registre o nome para manter a rastreabilidade.</Text>

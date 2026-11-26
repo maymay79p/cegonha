@@ -90,7 +90,7 @@ export default function Login({ navigation }: any) {
       <TouchableOpacity style={[styles.roleCard, tipo === 'porteiro' && styles.roleActivePorter]} onPress={() => {setTipo('porteiro');setErroLogin('');}} disabled={ocupado} accessibilityRole="button" accessibilityState={{selected:tipo==='porteiro'}}>
         <Ionicons name="cube-outline" size={20} color={tipo==='porteiro'?corSobreFundo(colors.porter):colors.text} />
         <Text style={[styles.roleTitle, tipo==='porteiro'&&{color:corSobreFundo(colors.porter)}]}>Portaria</Text>
-        <Text style={[styles.roleHelp, tipo === 'porteiro' && styles.roleHelpActive]}>Recebimento e OCR</Text>
+        <Text style={[styles.roleHelp, tipo === 'porteiro' && styles.roleHelpActive]}>Recebimento e leitura de etiquetas</Text>
       </TouchableOpacity>
     </View>
 

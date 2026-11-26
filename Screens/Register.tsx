@@ -392,7 +392,7 @@ export default function Register({ route, navigation }: any) {
         <Text style={styles.verifyEmailText}>O cadastro ainda não foi concluído. Enviamos um link para:</Text>
         <Text style={styles.verifyEmailAddress}>{usuarioAutenticado.email || email}</Text>
         <View style={styles.steps}>
-          <View style={styles.step}><Text style={styles.stepNumber}>1</Text><Text style={styles.stepText}>Abra o e-mail enviado pelo Firebase.</Text></View>
+          <View style={styles.step}><Text style={styles.stepNumber}>1</Text><Text style={styles.stepText}>Abra o e-mail de confirmação.</Text></View>
           <View style={styles.step}><Text style={styles.stepNumber}>2</Text><Text style={styles.stepText}>Toque no link para confirmar o endereço.</Text></View>
           <View style={styles.step}><Text style={styles.stepNumber}>3</Text><Text style={styles.stepText}>Volte ao Cegonha. A confirmação será verificada automaticamente ou pelo botão abaixo.</Text></View>
         </View>

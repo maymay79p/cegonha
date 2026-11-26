@@ -43,7 +43,7 @@ export default function Notificacoes({navigation}:any){
     },(e:any)=>{
       setLoading(false);
       const codigo=String(e?.code||'');
-      Alert.alert('Notificações',codigo.includes('permission-denied')?'O Firestore bloqueou a leitura. Publique as regras mais recentes do Cegonha.':'Não foi possível carregar os avisos.');
+      Alert.alert('Notificações',codigo.includes('permission-denied')?'Não foi possível carregar os avisos. Confira sua conta e tente novamente.':'Não foi possível carregar os avisos.');
     });
     return unsubscribe;
   },[user?.uid,perfil?.tipo,perfil?.condominioId,ehPortaria]);
@@ -77,7 +77,7 @@ export default function Notificacoes({navigation}:any){
       if(item.tipo==='mural'||item.tipo==='resposta_mural'){navigation.navigate('Mural');return;}
     }catch(e:any){
       const codigo=String(e?.code||'');
-      Alert.alert('Notificações',codigo.includes('permission-denied')?'O Firestore bloqueou esta ação. Publique as regras mais recentes do Cegonha.':e?.message||'Não foi possível abrir este aviso.');
+      Alert.alert('Notificações',codigo.includes('permission-denied')?'Não foi possível abrir este aviso. Confira sua conta e tente novamente.':e?.message||'Não foi possível abrir este aviso.');
     }
   }
 

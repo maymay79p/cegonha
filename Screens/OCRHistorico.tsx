@@ -46,8 +46,8 @@ export default function OCRHistorico({ navigation }: any) {
   if (perfil?.tipo !== 'porteiro') return null;
 
   return <View style={styles.container}>
-    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={21} color={colors.text} /></TouchableOpacity><View style={{ flex: 1 }}><Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Histórico do OCR</Text></View></View>
-    <Text style={styles.privacy}>Somente metadados mínimos de leituras usadas para confirmar uma encomenda aparecem aqui. Fotos, texto bruto e documentos pessoais não são armazenados.</Text>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={21} color={colors.text} /></TouchableOpacity><View style={{ flex: 1 }}><Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Histórico de leituras</Text></View></View>
+    <Text style={styles.privacy}>Aqui aparecem as leituras confirmadas pela portaria. O Cegonha não guarda as fotos nem o texto completo das etiquetas.</Text>
     <View style={styles.search}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput style={styles.searchInput} placeholder="Nome, bloco ou apartamento" value={busca} onChangeText={setBusca} />{!!busca&&<TouchableOpacity onPress={()=>setBusca('')} accessibilityLabel="Limpar busca"><Ionicons name="close-circle" size={19} color={colors.muted}/></TouchableOpacity>}</View>
     {loading ? <LoadingCards /> : <FlatList
       data={exibidos}

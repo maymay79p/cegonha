@@ -50,7 +50,7 @@ export default function PessoasCondominio({ navigation }: any) {
       setPessoas([]);
       setLoading(false);
       const codigo = String(e?.code || '');
-      Alert.alert('Pessoas do condomínio',codigo.includes('permission-denied')?'O Firestore bloqueou o diretório. Publique as regras mais recentes do Cegonha.':'Não foi possível carregar as pessoas vinculadas ao condomínio.');
+      Alert.alert('Pessoas do condomínio',codigo.includes('permission-denied')?'Não foi possível acessar a lista de pessoas. Confira sua entrada no condomínio e tente novamente.':'Não foi possível carregar as pessoas vinculadas ao condomínio.');
     });
   }, [perfil?.condominioId,perfil?.id,perfil?.nome,perfil?.tipo,perfil?.bloco,perfil?.apartamento]);
 

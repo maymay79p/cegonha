@@ -43,7 +43,7 @@ function rotuloStatus(status = 'pendente') {
 
 function mensagemErro(e: any, padrao: string) {
   const codigo = String(e?.code || '');
-  if (codigo.includes('permission-denied')) return 'O Firestore bloqueou esta ação. Publique as regras mais recentes do Cegonha e tente novamente.';
+  if (codigo.includes('permission-denied')) return 'Não foi possível realizar esta ação. Confira sua conta e tente novamente.';
   return e?.message || padrao;
 }
 

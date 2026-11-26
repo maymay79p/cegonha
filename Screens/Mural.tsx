@@ -17,7 +17,7 @@ import { radius, ThemeColors } from '../theme';
 function idBanimento(condominioId:string, usuarioId:string){ return `${condominioId}_${usuarioId}`; }
 function resumoTexto(valor:unknown, limite=180){const t=String(valor||'').replace(/\s+/g,' ').trim();return t.length>limite?`${t.slice(0,limite-1)}…`:t;}
 function dataPublicacao(item:any){const t=item?.criadoEm?.toDate?.();const d=t instanceof Date?t:item?.criadoEmCliente?new Date(item.criadoEmCliente):null;if(!d||Number.isNaN(d.getTime()))return'Agora';return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
-function mensagemErro(e:any,padrao:string){const codigo=String(e?.code||'');if(codigo.includes('permission-denied'))return'O Firebase bloqueou esta ação. Publique as regras mais recentes do Cegonha e tente novamente.';return e?.message||padrao;}
+function mensagemErro(e:any,padrao:string){const codigo=String(e?.code||'');if(codigo.includes('permission-denied'))return'Não foi possível realizar esta ação. Confira sua conta e tente novamente.';return padrao;}
 const MOTIVOS=['Assédio','Preconceito ou discriminação','Conteúdo imoral ou impróprio','Ameaça ou violência','Spam ou propaganda','Ofensa','Outro motivo'];
 
 export default function Mural({navigation}:any){

@@ -159,7 +159,7 @@ export default function Relatorios({navigation}:any){
   }
 
   return <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity><View style={{flex:1,minWidth:0}}><Text style={styles.eyebrow}>RELATÓRIOS</Text><Text style={styles.title}>Resumo operacional</Text><Text style={styles.subtitle}>Indicadores do condomínio.</Text></View></View>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity><View style={{flex:1,minWidth:0}}><Text style={styles.eyebrow}>RELATÓRIOS</Text><Text style={styles.title}>Resumo do condomínio</Text><Text style={styles.subtitle}>Acompanhe as entregas e retiradas.</Text></View></View>
 
     <View style={styles.toolbar}>
       <View style={styles.filters}>
@@ -208,13 +208,13 @@ export default function Relatorios({navigation}:any){
         <View style={styles.daysBadge}><Text style={styles.daysText}>{item.dias} dias</Text></View>
       </TouchableOpacity>)}</View>:<EmptyState icon="checkmark-done-outline" title="Sem atrasos" text="Não há encomendas aguardando retirada há mais de 3 dias."/>}
 
-      <Text style={styles.section}>OCR no período</Text>
+      <Text style={styles.section}>Leituras de etiquetas</Text>
       <View style={styles.ocrBox}>
-        <View style={{flex:1}}><Text style={styles.ocrValue}>{resumo.ocrLeituras}</Text><Text style={styles.label}>leituras avaliadas</Text></View>
+        <View style={{flex:1}}><Text style={styles.ocrValue}>{resumo.ocrLeituras}</Text><Text style={styles.label}>etiquetas lidas</Text></View>
         <View style={styles.verticalLine}/>
-        <View style={{flex:1}}><Text style={styles.ocrValue}>{resumo.ocrLeituras?`${resumo.acertoOCR.toFixed(1)}%`:'—'}</Text><Text style={styles.label}>acerto do 1º candidato</Text></View>
+        <View style={{flex:1}}><Text style={styles.ocrValue}>{resumo.ocrLeituras?`${resumo.acertoOCR.toFixed(1)}%`:'—'}</Text><Text style={styles.label}>primeira sugestão correta</Text></View>
       </View>
-      <TouchableOpacity style={styles.auditLink} onPress={()=>navigation.navigate('AtividadesPortaria')}><View style={styles.auditLeft}><Ionicons name="receipt-outline" size={20} color={colors.porter}/><View><Text style={styles.auditTitle}>Atividades da Portaria</Text><Text style={styles.auditHint}>Consulte registros de chegada, retirada, vínculos e moderação</Text></View></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>
+      <TouchableOpacity style={styles.auditLink} onPress={()=>navigation.navigate('AtividadesPortaria')}><View style={styles.auditLeft}><Ionicons name="receipt-outline" size={20} color={colors.porter}/><View><Text style={styles.auditTitle}>Atividades da Portaria</Text><Text style={styles.auditHint}>Veja os registros de entregas, entradas e denúncias</Text></View></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>
     </>}
   </ScrollView>;
 }

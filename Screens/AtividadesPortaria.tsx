@@ -68,7 +68,7 @@ export default function AtividadesPortaria({navigation}:any){
       setAuditoriaPronta(true);
     },(e:any)=>{
       setAuditoriaPronta(true);
-      Alert.alert('Atividades',String(e?.code||'').includes('permission-denied')?'O Firestore bloqueou a leitura do histórico de auditoria.':'Não foi possível carregar as atividades da Portaria.');
+      Alert.alert('Atividades',String(e?.code||'').includes('permission-denied')?'Não foi possível acessar as atividades. Confira sua conta e tente novamente.':'Não foi possível carregar as atividades da Portaria.');
     });
 
     const qBanidos=query(collection(db,'muralBanidos'),where('condominioId','==',perfil.condominioId));
@@ -132,7 +132,7 @@ export default function AtividadesPortaria({navigation}:any){
 
   return <SafeAreaView style={styles.safe}>
     <View style={styles.container}>
-      <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()}><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity><View style={{flex:1}}><Text style={styles.eyebrow}>AUDITORIA</Text><Text style={styles.title}>Atividades da Portaria</Text><Text style={styles.subtitle}>Registro cronológico de chegadas, retiradas, vínculos e moderação do condomínio.</Text></View></View>
+      <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()}><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity><View style={{flex:1}}><Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Atividades da Portaria</Text><Text style={styles.subtitle}>Veja as chegadas, retiradas, entradas no condomínio e ações no mural.</Text></View></View>
       <View style={styles.tabsShell}><FlatList horizontal showsHorizontalScrollIndicator={false} data={([['todas','Todas'],['encomendas','Encomendas'],['condominio','Condomínio'],['comunidade','Comunidade']] as const)} keyExtractor={i=>i[0]} contentContainerStyle={styles.filters} renderItem={({item})=>{const ativo=filtro===item[0];return <TouchableOpacity style={[styles.filter,ativo&&styles.filterActive]} onPress={()=>setFiltro(item[0])}><Text style={[styles.filterText,ativo&&styles.filterTextActive]}>{item[1]}</Text></TouchableOpacity>;}}/></View>
       {loading?<LoadingCards count={4}/>:<FlatList data={exibidos} keyExtractor={i=>i.id} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list} ListEmptyComponent={<EmptyState icon="receipt-outline" title="Sem atividades" text="As principais ações realizadas pela Portaria aparecerão aqui."/>} renderItem={({item})=><TouchableOpacity style={styles.card} onPress={()=>item.encomendaId&&navigation.navigate('Detalhes',{encomenda:{id:item.encomendaId,condominioId:item.condominioId}})} disabled={!item.encomendaId}>
         <View style={styles.icon}><Ionicons name={icone(String(item.acao||'')) as any} size={21} color={item.acao==='mural_banimento'?colors.danger:item.acao==='mural_desbanimento'?colors.success:colors.porter}/></View>

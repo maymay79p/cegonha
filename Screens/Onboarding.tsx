@@ -9,8 +9,8 @@ import { fonts, radius, ThemeColors } from '../theme';
 
 const paginas = [
   { icon:'cube-outline', kicker:'RECEBA', title:'Toda encomenda em um só lugar', text:'A portaria registra a chegada e o morador acompanha o que está esperando por ele.' },
-  { icon:'scan-outline', kicker:'IDENTIFIQUE', title:'OCR para reduzir erros', text:'A etiqueta é lida, os moradores mais prováveis aparecem e a portaria sempre confirma antes de salvar.' },
-  { icon:'notifications-outline', kicker:'AVISE', title:'Comunicação simples e rastreável', text:'Chegadas, lembretes e retiradas ficam registradas com histórico, data e responsável.' },
+  { icon:'scan-outline', kicker:'IDENTIFIQUE', title:'Leitura de etiquetas', text:'A etiqueta é lida, os moradores mais prováveis aparecem e a portaria sempre confirma antes de salvar.' },
+  { icon:'notifications-outline', kicker:'AVISE', title:'Avisos e histórico de entregas', text:'Chegadas, lembretes e retiradas ficam registradas com histórico, data e responsável.' },
 ];
 
 export default function Onboarding({ onFinish }: { onFinish: () => void }) {

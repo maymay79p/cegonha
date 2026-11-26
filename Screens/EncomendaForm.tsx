@@ -122,7 +122,7 @@ export default function EncomendaForm({ navigation, route }: any) {
     } catch (e:any) {
       const codigo = String(e?.code || '');
       const mensagem = codigo.includes('permission-denied')
-        ? 'A Portaria não tem permissão para criar a encomenda. Atualize as regras do Firestore com “npm run firebase:deploy”, confirme que a Portaria e o morador estão no mesmo condomínio e tente novamente.'
+        ? 'Confira se você e o morador fazem parte do mesmo condomínio e tente novamente.'
         : e?.message || 'Não foi possível registrar a encomenda.';
       Alert.alert('Erro ao registrar chegada', mensagem);
     } finally {
@@ -134,7 +134,7 @@ export default function EncomendaForm({ navigation, route }: any) {
 
   return <KeyboardScreen contentContainerStyle={styles.screen}>
     <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity><View><Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Registrar chegada</Text></View></View>
-    {!!ocrMeta && <View style={styles.ocrBadge}><Ionicons name="scan-outline" size={17} color={colors.info}/><Text style={styles.ocrText}>Dados originados do OCR. A foto da etiqueta não é salva; confirme o morador antes de registrar.</Text></View>}
+    {!!ocrMeta && <View style={styles.ocrBadge}><Ionicons name="scan-outline" size={17} color={colors.info}/><Text style={styles.ocrText}>Dados encontrados na etiqueta. Confira o morador antes de registrar. A foto não fica salva.</Text></View>}
 
     {selecionado ? <View style={styles.selected}>
       <View style={styles.avatar}><Text style={styles.avatarText}>{(selecionado.nome||'M')[0].toUpperCase()}</Text></View>

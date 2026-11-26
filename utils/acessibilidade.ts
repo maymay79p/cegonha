@@ -8,7 +8,7 @@ export function normalizarPreferencias(valor:unknown):AccessibilitySettings {
   const dados=valor&&typeof valor==='object'?valor as Record<string,unknown>:{};
   const saida={...DEFAULTS};
   if(dados.fontScale===1||dados.fontScale===1.15||dados.fontScale===1.3)saida.fontScale=dados.fontScale;
-  for(const chave of ['highContrast','boldText','reduceMotion','spokenFeedback','vibrationFeedback','enhancedVisualFeedback'] as const){
+  for(const chave of ['highContrast','boldText','reduceMotion','spokenFeedback','enhancedVisualFeedback'] as const){
     if(typeof dados[chave]==='boolean')saida[chave]=dados[chave];
   }
   return saida;

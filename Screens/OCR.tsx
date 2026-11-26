@@ -115,7 +115,7 @@ export default function OCR({ navigation }: any) {
       setTempoMs(duracao);
       setResultado({ ...resposta, tempoMs: duracao, dadosEditados: false });
     } catch (e: any) {
-      Alert.alert('OCR.Space', e?.message || 'Não foi possível ler a etiqueta.');
+      Alert.alert('Não foi possível ler a etiqueta', 'Confira a conexão com a internet e tente novamente ou registre a encomenda manualmente.');
     } finally {
       setCarregando(false);
     }
@@ -217,7 +217,7 @@ export default function OCR({ navigation }: any) {
   return <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
     <View style={styles.headerRow}>
       <View style={{flex:1}}>
-        <Text style={styles.eyebrow}>OCR.SPACE</Text>
+        <Text style={styles.eyebrow}>PORTARIA</Text>
         <Text style={styles.title}>Reconhecer etiqueta</Text>
       </View>
       <TouchableOpacity style={styles.historyButton} onPress={()=>navigation.navigate('OCRHistorico')}>
@@ -273,13 +273,13 @@ export default function OCR({ navigation }: any) {
         {CAMPOS_ENDERECO.map(c=><View key={c.chave}><Text style={styles.editLabel}>{c.label}</Text><TextInput style={styles.editInput} value={enderecoEdicao[c.chave]} onChangeText={v=>setEnderecoEdicao(a=>({...a,[c.chave]:v}))} placeholder={c.label} maxLength={c.limite} keyboardType={c.chave==='cep'?'numeric':'default'}/></View>)}
         <View style={styles.editActions}>
           <TouchableOpacity style={styles.cancelEditButton} onPress={cancelarEdicao} disabled={aplicandoEdicao}><Text style={styles.cancelEditText}>Cancelar</Text></TouchableOpacity>
-          <TouchableOpacity style={[styles.applyEditButton,aplicandoEdicao&&{opacity:.55}]} onPress={aplicarCorrecoes} disabled={aplicandoEdicao}><Ionicons name="checkmark" size={18} color={corSobreFundo(colors.porter)}/><Text style={styles.applyEditText}>{aplicandoEdicao?'Recalculando...':'Aplicar correções'}</Text></TouchableOpacity>
+          <TouchableOpacity style={[styles.applyEditButton,aplicandoEdicao&&{opacity:.55}]} onPress={aplicarCorrecoes} disabled={aplicandoEdicao}><Ionicons name="checkmark" size={18} color={corSobreFundo(colors.porter)}/><Text style={styles.applyEditText}>{aplicandoEdicao?'Buscando...':'Aplicar correções'}</Text></TouchableOpacity>
         </View>
       </View>}
 
       <Text style={styles.section}>Moradores mais prováveis — confirme antes de registrar</Text>
       {resultado.candidatos.map((m:any,index:number)=><TouchableOpacity key={m.id} style={[styles.candidate,index===0&&styles.candidateTop]} onPress={()=>selecionar(m)} disabled={editandoDados}><View style={{flex:1}}><Text style={styles.name}>{m.nome}</Text><Text style={styles.meta}>Bloco {m.bloco || '-'} · Ap. {m.apartamento || '-'}</Text></View><Text style={styles.scoreNumber}>{index===0?'Mais provável · ':''}{Math.round(m.score*100)}%</Text></TouchableOpacity>)}
-      {!resultado.candidatos.length && <Text style={styles.none}>Nenhuma correspondência. Busque manualmente.</Text>}
+      {!resultado.candidatos.length && <Text style={styles.none}>Nenhum morador encontrado. Tente buscar pelo nome.</Text>}
       <TouchableOpacity style={[styles.manual,editandoDados&&{opacity:.45}]} onPress={()=>selecionar(undefined)} disabled={editandoDados}><Ionicons name="search-outline" size={18} color={colors.porter}/><Text style={styles.manualText}>Corrigir ou buscar morador manualmente</Text></TouchableOpacity>
       <TouchableOpacity style={[styles.discard,editandoDados&&{opacity:.45}]} onPress={confirmarDescarte} disabled={editandoDados}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.discardText}>Descartar leitura inteira</Text></TouchableOpacity>
     </View>}

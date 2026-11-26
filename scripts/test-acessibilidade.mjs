@@ -22,3 +22,5 @@ for(const fundo of ['#A74364','#44383E','#E58CAA','#9D6F82','#FF9BBD','#E4B2C6',
   assert.ok(a.contraste(a.corSobreFundo(fundo),fundo)>=4.5,'contraste do texto sobre '+fundo);
 }
 console.log('Acessibilidade: preferências, escala, peso, movimento, contraste e duração dos avisos validados.');
+
+assert.equal(a.normalizarPreferencias({vibrationFeedback:true}).vibrationFeedback,false,'Preferência antiga de vibração deve ser desativada.');

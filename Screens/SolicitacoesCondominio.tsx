@@ -33,7 +33,7 @@ export default function SolicitacoesCondominio({ navigation }: any) {
     }, e => {
       setLoading(false);
       const codigo = String((e as any)?.code || '');
-      Alert.alert('Solicitações', codigo.includes('permission-denied') ? 'O Firestore bloqueou a leitura. Publique as regras mais recentes do Cegonha.' : 'Não foi possível carregar as solicitações.');
+      Alert.alert('Solicitações', codigo.includes('permission-denied') ? 'Não foi possível carregar os pedidos de entrada. Confira sua conta e tente novamente.' : 'Não foi possível carregar as solicitações.');
     });
   }, [perfil?.condominioId]);
 
@@ -78,7 +78,7 @@ export default function SolicitacoesCondominio({ navigation }: any) {
       // A lista é em tempo real; o item some assim que deixa de estar pendente.
     } catch (e:any) {
       const codigo = String(e?.code || '');
-      Alert.alert('Solicitação', codigo.includes('permission-denied') ? 'O Firestore bloqueou a operação. Publique as regras mais recentes do Cegonha.' : e?.message || 'Não foi possível atualizar a solicitação.');
+      Alert.alert('Solicitação', codigo.includes('permission-denied') ? 'Não foi possível atualizar o pedido de entrada. Tente novamente.' : e?.message || 'Não foi possível atualizar a solicitação.');
     } finally {
       setProcessandoId('');
     }
