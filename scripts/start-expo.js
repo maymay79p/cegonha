@@ -14,10 +14,10 @@ const args = ['expo', 'start', modo === 'go' ? '--go' : '--dev-client', '--clear
 
 console.log(`\n[Cegonha] Iniciando em modo ${modo === 'go' ? 'Expo Go (recomendado)' : 'development build'}...`);
 if (modo === 'go') {
-  console.log('[Cegonha] OCR.Space funciona neste modo. Google Sign-In nativo e push remoto ficam desativados.');
+  console.log('[Cegonha] OCR.Space funciona neste modo. Google Sign-In nativo exige build. Notificações internas funcionam.');
   console.log('[Cegonha] Login por e-mail/senha, Firebase, Mural, encomendas, relatórios e OCR continuam disponíveis.');
 } else {
-  console.log('[Cegonha] Use este modo somente para testar Google Sign-In nativo e push remoto.');
+  console.log('[Cegonha] Use este modo somente para testar Google Sign-In nativo.');
 }
 console.log('');
 

@@ -1,23 +1,12 @@
-import { signOut } from 'firebase/auth';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, auth } from '../firebase';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 
+// Spark não oferece a função administrativa de exclusão. Registra um pedido
+// privado para que o responsável pelo projeto processe a remoção no console.
 export async function excluirMinhaConta() {
-  const functions = getFunctions(app);
-  const excluir = httpsCallable(functions, 'excluirMinhaConta');
-  try {
-    await excluir({ confirmacao: 'EXCLUIR' });
-    await signOut(auth).catch(() => {});
-  } catch (erro: any) {
-    const codigo = String(erro?.code || '');
-    const mensagem = String(erro?.message || '');
-    if (codigo.includes('failed-precondition')) {
-      if (mensagem.toLowerCase().includes('última conta') || mensagem.toLowerCase().includes('ultima conta')) {
-        throw new Error('Esta é a última conta da Portaria do condomínio. Vincule outra Portaria antes de excluir esta conta.');
-      }
-      throw new Error('Por segurança, saia e entre novamente na sua conta antes de tentar a exclusão.');
-    }
-    if (codigo.includes('unauthenticated')) throw new Error('Sua sessão expirou. Entre novamente e repita a exclusão.');
-    throw new Error(mensagem || 'Não foi possível excluir a conta agora.');
-  }
+  const user=auth.currentUser;
+  if(!user || !user.emailVerified)throw new Error('Entre com sua conta verificada.');
+  const ref=doc(db,'solicitacoesExclusaoConta',user.uid);
+  if((await getDoc(ref)).exists())return;
+  await setDoc(ref,{uid:user.uid,status:'pendente',criadoEm:serverTimestamp()});
 }

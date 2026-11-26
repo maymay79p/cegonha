@@ -30,8 +30,8 @@
     "firebase:functions": "npx firebase-tools@latest deploy --only functions --project cegonha-43403",
     "firebase:deploy": "npm run firebase:rules",
     "firebase:deploy:backend": "npm run firebase:functions",
-    "firebase:deploy:prod": "npm run firebase:rules && npm run firebase:functions",
-    "firebase:deploy:push": "npm run firebase:deploy:prod",
+    "firebase:deploy:prod": "npm run firebase:rules",
+    "firebase:deploy:push": "node -e \"console.log('Push remoto exige backend e não está ativo no modo Spark.')\"",
     "check:google-auth": "node scripts/check-google-auth.mjs"
   },
   "dependencies": {

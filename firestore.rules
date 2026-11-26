@@ -533,6 +533,15 @@ service cloud.firestore {
       allow delete: if morador() && resource.data.moradorId == request.auth.uid;
     }
 
+    match /solicitacoesExclusaoConta/{uid} {
+      allow get: if logado() && request.auth.uid == uid;
+      allow list, update, delete: if false;
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','status','criadoEm'])
+        && request.resource.data.uid == uid
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.criadoEm == request.time;
+    }
     match /ocrLimites/{uid} { allow read, write: if false; }
 
     match /notificacoes/{id} {

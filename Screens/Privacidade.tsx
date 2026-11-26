@@ -89,8 +89,8 @@ export default function Privacidade({ navigation }: any) {
 
   async function confirmarExclusao(){
     if(!user)return;
-    if(confirmacaoExcluir.trim().toUpperCase()!=='EXCLUIR')return Alert.alert('Confirmação necessária','Digite EXCLUIR para confirmar a remoção definitiva da conta.');
-    if(usaSenha&&(!user.email||!senhaExcluir))return Alert.alert('Confirme sua identidade','Informe sua senha atual para excluir a conta.');
+    if(confirmacaoExcluir.trim().toUpperCase()!=='EXCLUIR')return Alert.alert('Confirmação necessária','Digite EXCLUIR para confirmar o pedido de exclusão.');
+    if(usaSenha&&(!user.email||!senhaExcluir))return Alert.alert('Confirme sua identidade','Informe sua senha atual para solicitar a exclusão.');
     try{
       setProcessando(true);
       if(usaSenha&&user.email){
@@ -99,7 +99,7 @@ export default function Privacidade({ navigation }: any) {
       }
       await excluirMinhaConta();
       setModalExcluir(false);
-      Alert.alert('Conta excluída','Seus dados pessoais foram removidos. Registros operacionais necessários para o histórico do condomínio foram anonimizados.');
+      Alert.alert('Solicitação registrada','O responsável pelo projeto deverá processar a exclusão. Sua conta ainda não foi apagada.');
     }catch(e:any){
       const codigo=String(e?.code||'');
       const mensagem=codigo.includes('invalid-credential')||codigo.includes('wrong-password')?'A senha atual informada está incorreta.':e?.message||'Não foi possível excluir sua conta.';
@@ -131,8 +131,8 @@ export default function Privacidade({ navigation }: any) {
 
       {!!user&&<View style={styles.dangerCard}>
         <View style={styles.row}><Ionicons name="warning-outline" size={20} color={colors.danger}/><Text style={styles.dangerTitle}>Excluir conta e dados pessoais</Text></View>
-        <Text style={styles.body}>A exclusão remove perfil, identificadores, foto, dispositivos e dados pessoais que podem ser apagados. Registros necessários para a rastreabilidade de encomendas e auditoria são mantidos sem sua identificação. Uma última conta de Portaria não pode ser excluída enquanto não houver outra Portaria vinculada.</Text>
-        <TouchableOpacity style={styles.dangerButton} onPress={abrirExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.dangerButtonText}>Excluir minha conta</Text></TouchableOpacity>
+        <Text style={styles.body}>No plano gratuito, a exclusão é solicitada pelo aplicativo e realizada manualmente pelo responsável pelo projeto. A conta permanece ativa até o processamento.</Text>
+        <TouchableOpacity style={styles.dangerButton} onPress={abrirExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.dangerButtonText}>Solicitar exclusão</Text></TouchableOpacity>
       </View>}
     </ScrollView>
 
@@ -148,10 +148,10 @@ export default function Privacidade({ navigation }: any) {
 
     <Modal visible={modalExcluir} transparent animationType="fade" onRequestClose={()=>!processando&&setModalExcluir(false)}>
       <View style={styles.modalBackdrop}><View style={styles.modalCard}>
-        <View style={styles.modalTop}><View style={{flex:1}}><Text style={[styles.modalTitle,{color:colors.danger}]}>Excluir conta</Text><Text style={styles.modalHelp}>Esta ação é definitiva. Digite EXCLUIR para confirmar. {usaSenha?'Também informe sua senha atual.':'Se o login estiver antigo, será necessário sair e entrar novamente antes de confirmar.'}</Text></View><TouchableOpacity onPress={()=>setModalExcluir(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
+        <View style={styles.modalTop}><View style={{flex:1}}><Text style={[styles.modalTitle,{color:colors.danger}]}>Excluir conta</Text><Text style={styles.modalHelp}>Digite EXCLUIR para registrar o pedido. A exclusão será processada manualmente. {usaSenha?'Também informe sua senha atual.':'Se o login estiver antigo, será necessário sair e entrar novamente antes de confirmar.'}</Text></View><TouchableOpacity onPress={()=>setModalExcluir(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         <TextInput style={styles.input} placeholder="Digite EXCLUIR" autoCapitalize="characters" value={confirmacaoExcluir} onChangeText={setConfirmacaoExcluir}/>
         {usaSenha&&<TextInput style={styles.input} placeholder="Senha atual" secureTextEntry value={senhaExcluir} onChangeText={setSenhaExcluir}/>}        
-        <TouchableOpacity style={[styles.deleteConfirmButton,processando&&{opacity:.55}]} onPress={confirmarExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color="#fff"/><Text style={styles.primaryText}>{processando?'Excluindo...':'Excluir definitivamente'}</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.deleteConfirmButton,processando&&{opacity:.55}]} onPress={confirmarExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color="#fff"/><Text style={styles.primaryText}>{processando?'Enviando...':'Enviar solicitação'}</Text></TouchableOpacity>
       </View></View>
     </Modal>
   </SafeAreaView>;

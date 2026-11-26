@@ -27,9 +27,9 @@ O Cegonha possui validação automática no GitHub Actions e testes de regras ex
 | Bloquear acesso entre condomínios | ✅ |
 | Parser OCR | ✅ testes locais |
 | Busca/filtros | ✅ testes locais |
-| Rotina lógica do lembrete de 3 dias | ✅ unitário em Functions |
-| Regra de autenticação recente para exclusão | ✅ unitário em Functions |
-| Anonimização de histórico | ✅ unitário em Functions |
+| Rotina opcional (fora do Spark) do lembrete de 3 dias | ✅ unitário em Functions |
+| Regra opcional (fora do Spark) de autenticação recente para exclusão | ✅ unitário em Functions |
+| Anonimização de histórico no backend opcional | ✅ unitário em Functions |
 | TypeScript | ✅ |
 | Expo Doctor | ✅ |
 | Bundle Expo Go | ✅ |
@@ -42,10 +42,10 @@ O Cegonha possui validação automática no GitHub Actions e testes de regras ex
 
 O script `scripts/test-vinculo-emulator.mjs` percorre o fluxo dos dois perfis desde o cadastro/vínculo até chegada e retirada de uma encomenda. O script `scripts/test-comunidade-seguranca-emulator.mjs` adiciona cenários ofensivos e de isolamento.
 
-Instale também as dependências do backend (`npm ci --prefix functions`). Comando equivalente ao CI:
+Comando equivalente ao CI para o modo Spark:
 
 ```bash
-npx firebase-tools@latest emulators:exec --only auth,firestore,functions --project demo-cegonha \
+npx firebase-tools@latest emulators:exec --only auth,firestore --project demo-cegonha \
   "node scripts/test-vinculo-emulator.mjs && node scripts/test-comunidade-seguranca-emulator.mjs"
 ```
 

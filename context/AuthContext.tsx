@@ -4,7 +4,6 @@ import { User, onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { sincronizarDiretorioUsuario, sincronizarIdentificadoresExistentes } from '../services/identificadoresUsuarios';
-import { registrarDispositivoPush } from '../services/pushNotifications';
 
 export type PerfilUsuario = {
   id: string;
@@ -159,14 +158,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     sincronizarDiretorioUsuario(perfil).catch(() => {});
   }, [user?.uid, user?.emailVerified, perfil?.id, perfil?.nome, perfil?.tipo, perfil?.condominioId, perfil?.bloco, perfil?.apartamento, perfil?.cpf, perfil?.telefone, perfil?.email]);
 
-  useEffect(() => {
-    if (!user || !perfil || user.uid !== perfil.id || precisaConfirmarEmail(user)) return;
-    registrarDispositivoPush({
-      uid: user.uid,
-      tipo: perfil.tipo,
-      condominioId: perfil.condominioId || '',
-    }).catch(() => {});
-  }, [user?.uid, user?.emailVerified, perfil?.id, perfil?.tipo, perfil?.condominioId]);
 
   return <AuthContext.Provider value={{ user, perfil, loading, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
 }

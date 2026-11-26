@@ -34,3 +34,7 @@ Arquivos `.env`, contas de serviço e chaves privadas não devem ser versionados
 ## Revisão de privacidade
 
 O documento `usuarios` é legível somente pelo próprio titular. O OCR e a busca de destinatários consultam o diretório mínimo. Denúncias novas separam autoria privada e conteúdo de moderação; o aviso não identifica o denunciante. Denúncias antigas precisam de migração administrativa antes de reaparecer na central anônima.
+
+## Modo Spark
+
+A exclusão automática descrita anteriormente pertence ao backend opcional e não está ativa no plano gratuito. A solicitação privada fica em `solicitacoesExclusaoConta/{uid}`. O responsável deve conferir o vínculo de portaria, processar a remoção/anomização dos registros pessoais (inclusive códigos privados e identificadores) e excluir a conta no Authentication pelo console. Não apagar apenas o usuário do Auth, pois isso deixa dados no Firestore. Não há registro de tokens push no fluxo ativo do aplicativo.

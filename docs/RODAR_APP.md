@@ -1,76 +1,14 @@
-# Rodar o Cegonha
+# Rodar o Cegonha (Firebase Spark)
 
-## Desenvolvimento cotidiano
+1. Atualize o repositório e execute `npm ci`.
+2. Faça login com `npx firebase-tools@latest login`.
+3. Publique as regras com `npm run firebase:deploy` (projeto cegonha-43403).
+4. Inicie com `npm start` ou gere sua build Android habitual.
 
-```bash
-git pull origin main
-npm run setup
-npm start
-```
+Não é necessário publicar Cloud Functions, ativar Blaze ou configurar Secret Manager.
 
-`npm start` abre o Expo Go com cache limpo. Nesse modo funcionam cadastro, e-mail/senha, perfil, condomínio, encomendas, histórico, OCR.Space, Mural, denúncias, relatórios, previsões e Central de Avisos.
+O OCR usa OCR.Space por HTTPS; a chave pública de demonstração tem cota limitada. Para usar uma chave gratuita de teste própria, configure `EXPO_PUBLIC_OCR_SPACE_API_KEY` em `.env.local`. Ela ficará acessível no bundle. Não use chaves pagas ou secretas.
 
-## OCR.Space
+Notificações internas, cadastro por e-mail, Firestore, vínculo e denúncias funcionam sem Functions. Google Sign-In nativo exige development build ou APK. Push remoto e rotinas agendadas não ficam ativos no modo Spark.
 
-O OCR precisa de internet. Sem configuração, o app usa a chave pública `helloworld`, apenas para testes rápidos. Para uso mais estável, crie `.env.local`:
-
-```env
-EXPO_PUBLIC_OCR_SPACE_API_KEY=sua_chave_aqui
-```
-
-A imagem da etiqueta é comprimida antes do envio e não fica salva no Firestore.
-
-## Development Build
-
-Google Sign-In nativo e push remoto exigem build nativa:
-
-```bash
-npm run rebuild:android
-npm run dev
-```
-
-## APK final/preview
-
-Para gerar uma APK preview assinada pelo EAS:
-
-```bash
-npm run build:final:android
-```
-
-O GitHub Actions também compila uma APK debug de validação em cada pipeline bem-sucedida. Ela serve para instalação/teste técnico, mas não substitui um build de produção assinado para publicação em loja.
-
-## Firebase
-
-Somente Firestore Rules:
-
-```bash
-npm run firebase:deploy
-```
-
-Somente backend (push, lembrete e exclusão de conta):
-
-```bash
-npm run firebase:deploy:backend
-```
-
-Regras + backend:
-
-```bash
-npm run firebase:deploy:prod
-```
-
-A funcionalidade de exclusão de conta e o lembrete automático independente do aparelho só ficam ativos no projeto real depois que as Cloud Functions forem publicadas.
-
-## Validação local
-
-```bash
-npm run check
-```
-
-Para repetir os testes de regras com emuladores, use o comando documentado em `docs/TESTES.md`.
-
-## Regra prática
-
-- Desenvolvimento normal/OCR: `npm start`.
-- Google Sign-In e push remoto: Development Build.
-- Versão para banca: APK instalada em aparelho físico + Firebase de produção com regras/backend publicados.
+Se houver falha de OCR, utilize o cadastro manual de encomendas. Consulte os testes e o estado do CI antes de gravar a apresentação.
