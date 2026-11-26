@@ -269,7 +269,7 @@ function campo(linhas:string[],aliases:string[]){
 }
 function cepDe(linhas:string[]){
   for(const l of linhas){
-    const m=l.match(/\bcep\s*[:#=.-]?\s*([0-9OQILo qil]{5,8}[-.\s]?[0-9OQILoqil]{0,3})/i);
+    const m=l.match(/\bcep\s*[:#=.-]?\s*([0-9OQIL]{5}[-.\s]?[0-9OQIL]{3})(?![0-9])/i);
     if(m){const d=normalizarNumeroOCR(m[1]).replace(/[\s.-]/g,'');if(/^\d{8}$/.test(d))return d.slice(0,5)+'-'+d.slice(5);}
     const n=l.match(/\b(\d{5})[- ](\d{3})\b/);
     if(n&&!META.test(l))return n[1]+'-'+n[2];
@@ -335,7 +335,7 @@ function linhasDestino(texto:string){
   const fechar=()=>{if(atual.length&&(tipo==='neutro'||tipo==='destino'))blocos.push(atual);atual=[];};
   for(const l of todas){
     if(FISCAL.test(l)){fechar();tipo='fiscal';continue;}
-    if(detectarRotulo(l,ALIASES_REMETENTE).encontrou){fechar();tipo='remetente';continue;}
+    if(detectarRotulo(l,ALIASES_REMETENTE).encontrou){fechar();if(tipo!=='fiscal')tipo='remetente';continue;}
     const dest=detectarRotulo(l,DESTINO_EXPLICITO);
     if(dest.encontrou){
       if(tipo==='fiscal'){if(pareceNome(dest.valor))destinoFiscal=limparNome(dest.valor);continue;}
@@ -356,7 +356,7 @@ function linhasDestino(texto:string){
   if(principal){
     if(!temEndereco(principal)&&neutro){
       const nomeExp=extrairNomePorRotulo(principal,ALIASES_NOME_DESTINO);
-      const nomeNeutro=neutro.find(l=>pareceNome(l)&&!ehRotuloConhecido(l));
+      const nomeNeutro=neutro.find(l=>pareceNome(l)&&!ehRotuloConhecido(l)&&!META.test(l));
       // Só junta regiões se o nome coincide ou se o topo tem endereço sem nome.
       if(!nomeNeutro||(nomeExp&&similaridadeNomeOCR(nomeExp,nomeNeutro)>=.85))return [...limpas(principal),...limpas(neutro)];
     }
