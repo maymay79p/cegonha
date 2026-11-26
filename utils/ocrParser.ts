@@ -262,8 +262,8 @@ export function extrairDadosEtiqueta(texto: string): DadosEtiquetaOCR {
   let nome = extrairNomePorRotulo(linhas, ALIASES_NOME_DESTINO);
   if (!nome && indiceRemetente < 0) nome = nomeFallback(linhas);
   const { bloco, apartamento } = extrairBlocoApartamento(linhas, destino);
-  const cepMatch = destino.match(/\b\d{5}-?\d{3}\b/);
-  const cep = cepMatch ? cepMatch[0].replace(/(\d{5})-?(\d{3})/, '$1-$2') : null;
+  const cepMatch = destino.match(/\b\d{5}[- ]?\d{3}\b/);
+  const cep = cepMatch ? cepMatch[0].replace(/(\d{5})[- ]?(\d{3})/, '$1-$2') : null;
   const endereco = linhas.find(l => /^(?:(?:endere[cç]o|logradouro)\s*[:\-]?\s*)?(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+/i.test(l)) || '';
   const limpo = endereco.replace(/^(?:endere[cç]o|logradouro)\s*[:\-]?\s*/i,'');
   const numeroMatch = limpo.match(/(?:,\s*|\bn[º°o.]?\s*|\s)(\d{1,6})(?=\s*(?:[,;\-]|$|bloco|apto|apartamento))/i);

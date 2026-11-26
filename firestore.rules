@@ -296,7 +296,7 @@ service cloud.firestore {
 
     // Endereço completo somente para o titular e a portaria do mesmo condomínio.
     match /enderecosEntrega/{uid} {
-      allow get: if logado() && request.auth.uid == uid || (porteiro() && mesmoCondominio(resource.data.condominioId));
+      allow get: if (logado() && request.auth.uid == uid) || (porteiro() && mesmoCondominio(resource.data.condominioId));
       allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
       allow create, update: if logado() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['uid','condominioId','cep','rua','numero','bairro','cidade','estado','atualizadoEm'])

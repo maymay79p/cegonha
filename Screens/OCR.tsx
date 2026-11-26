@@ -224,7 +224,7 @@ export default function OCR({ navigation }: any) {
         <Text style={styles.historyText}>Histórico</Text>
       </TouchableOpacity>
     </View>
-    <Text style={styles.condo}>{perfil.condominioNome || 'Condomínio'}{perfil.condominioCodigo ? ` · ${perfil.condominioCodigo}` : ''}</Text>
+    <Text style={styles.condo}>{perfil.condominioNome || 'Condomínio'}</Text>{!!perfil.condominioCodigo&&<Text style={{color:colors.muted,fontSize:13}}>Código: {perfil.condominioCodigo}</Text>
     <Text style={styles.help}>Fotografe os dados do destinatário.</Text>
 
     <View style={styles.privacyCard}>

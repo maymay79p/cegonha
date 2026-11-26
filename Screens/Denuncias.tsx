@@ -163,7 +163,7 @@ export default function Denuncias({ navigation }: any) {
       const batch = writeBatch(db);
       batch.set(doc(db, 'muralBanidos', idBanimento(perfil.condominioId, item.autorId)), {
         usuarioId: item.autorId,
-        usuarioNome: item.autorNome || '',
+        usuarioNome: diretorio[item.autorId]?.nome || item.autorNome || '',
         condominioId: perfil.condominioId,
         ativo,
         banidoPorId: ativo ? user.uid : '',
