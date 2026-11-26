@@ -10,7 +10,6 @@ import { useTheme } from '../context/ThemeContext';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { registrarRetirada } from '../services/encomendas';
 import {
-  confirmarSolicitacaoRetirada,
   contestarEncomenda,
   refContestacaoEncomenda,
   refSolicitacaoRetirada,
@@ -89,7 +88,6 @@ export default function Detalhes({route,navigation}:any){
       setLoading(true);
       const alterou=await registrarRetirada(encomenda,perfil,codigoDigitado,recebedorNome);
       if(!alterou){Alert.alert('Retirada','Esta encomenda já não está pendente.');setModalRetirada(false);return;}
-      await confirmarSolicitacaoRetirada(encomenda.id,perfil).catch(()=>false);
       setModalRetirada(false);
       setCodigoDigitado('');
       setRecebedorNome('');

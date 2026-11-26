@@ -517,6 +517,8 @@ service cloud.firestore {
       allow delete: if morador() && resource.data.moradorId == request.auth.uid;
     }
 
+    match /ocrLimites/{uid} { allow read, write: if false; }
+
     match /notificacoes/{id} {
       allow create: if logado()
         && request.resource.data.condominioId is string
@@ -531,7 +533,7 @@ service cloud.firestore {
             && request.resource.data.get('destinatarioTipo', 'morador') == 'morador'
             && request.resource.data.moradorId is string
             && usuarioExiste(request.resource.data.moradorId)
-            && (((request.resource.data.tipo in ['chegada', 'retirada', 'lembrete'])
+            && (((request.resource.data.tipo in ['chegada', 'lembrete'])
                 && moradorNoCondominio(request.resource.data.moradorId, request.resource.data.condominioId)) ||
               notificacaoVinculoValidaParaMorador())
           ) ||
@@ -564,6 +566,8 @@ service cloud.firestore {
           && resource.data.get('destinatarioTipo', '') == 'porteiro'
           && mesmoCondominio(resource.data.condominioId)
           && request.resource.data.lidaPor is list
+          && request.resource.data.lidaPor.hasAll(resource.data.get('lidaPor', []))
+          && request.resource.data.lidaPor.toSet().difference(resource.data.get('lidaPor', []).toSet()).hasOnly([request.auth.uid])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lidaPor']))
       );
       allow delete: if false;

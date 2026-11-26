@@ -9,7 +9,8 @@ flowchart LR
   U[Morador / Portaria] --> A[Aplicativo React Native]
   A --> AUTH[Firebase Authentication]
   A --> FS[Cloud Firestore]
-  A --> OCR[OCR.Space]
+  A --> FN
+  FN --> OCR[OCR.Space]
   FS --> FN[Cloud Functions]
   FN --> PUSH[Expo Push Service]
   FN --> SCHED[Lembretes agendados]
@@ -44,16 +45,16 @@ sequenceDiagram
   participant M as Morador
 
   P->>A: Fotografa/seleciona etiqueta
-  A->>O: Envia imagem comprimida
+  A->>O: Envia imagem comprimida por Cloud Function
   O-->>A: Retorna texto reconhecido
-  A->>A: Extrai nome/CPF/bloco/apartamento
+  A->>A: Extrai nome, endereço, bloco e apartamento
   A->>P: Sugere morador
   P->>A: Confirma/corrige morador
   A->>F: Registra encomenda + histórico
   A->>F: Cria aviso de chegada
   F-->>M: Central de Avisos / push
   M->>P: Apresenta código de retirada
-  P->>F: Confirma retirada
+  P->>F: Confirma retirada via Cloud Function
   F-->>M: Aviso de retirada registrada
 ```
 
@@ -70,4 +71,4 @@ sequenceDiagram
 
 ## Recursos nativos e Expo Go
 
-O fluxo principal, incluindo OCR.Space, funciona no Expo Go. Google Sign-In nativo e push remoto dependem de Development Build/APK. O CI também produz uma APK Android de validação para testar o prebuild nativo.
+O fluxo principal funciona no Expo Go quando as Cloud Functions estão publicadas. Google Sign-In nativo e push remoto dependem de Development Build/APK. O CI também produz uma APK Android de validação para testar o prebuild nativo.

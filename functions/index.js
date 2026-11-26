@@ -7,6 +7,8 @@ const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
+const { defineSecret } = require('firebase-functions/params');
+const OCR_SPACE_API_KEY = defineSecret('OCR_SPACE_API_KEY');
 const { dividirEmLotes, montarMensagens, tokenExpoValido } = require('./push');
 const { deveEnviarLembrete, authRecente, anonimizarHistorico } = require('./maintenance');
 
@@ -383,4 +385,40 @@ exports.confirmarRetiradaSegura = onCall(async request => {
     return true;
   });
   return {ok};
+});
+
+
+// A chave fica no Secret Manager, nunca no bundle do aplicativo.
+exports.lerEtiquetaSegura = onCall({secrets:[OCR_SPACE_API_KEY],timeoutSeconds:45,maxInstances:5}, async request=>{
+  const uid=request.auth?.uid;
+  if(!uid || request.auth.token.email_verified!==true) throw new HttpsError('unauthenticated','Confirme o e-mail.');
+  const perfil=(await db.collection('usuarios').doc(uid).get()).data();
+  if(!perfil || perfil.tipo!=='porteiro' || !perfil.condominioId) throw new HttpsError('permission-denied','Apenas a portaria vinculada pode usar OCR.');
+  const {imagem,tipoTexto}=request.data||{};
+  if(typeof imagem!=='string'||imagem.length>1310000||!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\r\n]+$/.test(imagem)||!['impresso','manuscrito'].includes(tipoTexto)) throw new HttpsError('invalid-argument','Foto inválida ou muito grande.');
+  const quota=db.collection('ocrLimites').doc(uid);
+  const dia=new Date().toISOString().slice(0,10);
+  await db.runTransaction(async tx=>{
+    const atual=(await tx.get(quota)).data()||{};
+    const quantidade=atual.dia===dia?Number(atual.quantidade||0):0;
+    if(quantidade>=200)throw new HttpsError('resource-exhausted','Limite diário de leituras atingido.');
+    tx.set(quota,{dia,quantidade:quantidade+1});
+  });
+  const form=new FormData();
+  form.append('base64Image',imagem);
+  form.append('language','auto');
+  form.append('isOverlayRequired','false');
+  form.append('detectOrientation','true');
+  form.append('scale','true');
+  form.append('OCREngine',tipoTexto==='manuscrito'?'3':'2');
+  let resposta, dados;
+  try {
+    resposta=await fetch('https://api.ocr.space/parse/image',{method:'POST',headers:{apikey:OCR_SPACE_API_KEY.value()},body:form,signal:AbortSignal.timeout(30000)});
+    if(!resposta.ok)throw new Error('HTTP '+resposta.status);
+    dados=await resposta.json();
+  }catch(e){throw new HttpsError('unavailable','OCR indisponível. Tente novamente ou cadastre manualmente.');}
+  if(dados.IsErroredOnProcessing)throw new HttpsError('failed-precondition','Não foi possível reconhecer a etiqueta. Tente uma foto mais nítida.');
+  const texto=(dados.ParsedResults||[]).map(x=>String(x.ParsedText||'').trim()).filter(Boolean).join('\n').trim();
+  if(!texto)throw new HttpsError('failed-precondition','Nenhum texto legível encontrado.');
+  return {texto};
 });

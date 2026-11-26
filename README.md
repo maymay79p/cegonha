@@ -34,3 +34,5 @@ Consulte [arquitetura](docs/ARQUITETURA.md), [modelo de dados](docs/MODELO_DE_DA
 ### Atualização do backend
 
 A confirmação de retirada usa a Cloud Function `confirmarRetiradaSegura`. Publique regras e funções juntas (`npm run firebase:deploy:prod`) antes de utilizar a versão atualizada em produção.
+
+O OCR utiliza `lerEtiquetaSegura` no backend. Antes de publicar, configure a chave no Secret Manager com `npx firebase-tools functions:secrets:set OCR_SPACE_API_KEY` e depois execute `npm run firebase:deploy:prod`. Não use a variável pública antiga para chaves privadas. Para o emulador, utilize um arquivo `functions/.secret.local` não versionado, com valor de teste.

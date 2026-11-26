@@ -30,3 +30,7 @@ A exclusão é executada por uma Cloud Function com privilégios administrativos
 ## Segredos e credenciais
 
 Arquivos `.env`, contas de serviço e chaves privadas não devem ser versionados. O CI procura assinaturas comuns de credenciais privadas. Identificadores públicos do Firebase/OAuth podem existir no cliente; a segurança depende principalmente de Authentication, Firestore Rules e configuração correta do backend.
+
+## Revisão de privacidade
+
+O documento `usuarios` é legível somente pelo próprio titular. O OCR e a busca de destinatários consultam o diretório mínimo. Denúncias novas separam autoria privada e conteúdo de moderação; o aviso não identifica o denunciante. Denúncias antigas precisam de migração administrativa antes de reaparecer na central anônima.

@@ -3,7 +3,7 @@ import { Alert, Image, ScrollView, StyleSheet, TouchableOpacity, View } from 're
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { reconhecerEtiqueta, recalcularCandidatosOCR, usandoChaveDemoOCRSpace } from '../ocr';
+import { reconhecerEtiqueta, recalcularCandidatosOCR } from '../ocr';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
@@ -60,7 +60,6 @@ export default function OCR({ navigation }: any) {
   const [tipoTexto, setTipoTexto] = useState<'impresso'|'manuscrito'>('impresso');
   const [iluminacao, setIluminacao] = useState<'boa'|'media'|'ruim'>('boa');
   const [tempoMs, setTempoMs] = useState(0);
-  const chaveDemo = usandoChaveDemoOCRSpace();
 
   useEffect(() => {
     if (perfil && perfil.tipo !== 'porteiro') {
@@ -231,10 +230,6 @@ export default function OCR({ navigation }: any) {
       <Text style={styles.privacyText}>A imagem é enviada ao OCR.Space; não é armazenada no Firestore. Evite fotografar dados desnecessários.</Text>
     </View>
 
-    {chaveDemo && <View style={styles.demoCard}>
-      <Ionicons name="flask-outline" size={18} color={colors.warning}/>
-      <Text style={styles.demoText}>Modo de teste: usando a chave pública “helloworld” do OCR.Space. Funciona sem configuração, mas tem limite baixo. Para uso mais estável, coloque sua chave gratuita em EXPO_PUBLIC_OCR_SPACE_API_KEY no arquivo .env.local.</Text>
-    </View>}
 
     <View style={styles.studyCard}>
       <Text style={styles.studyTitle}>Condições da leitura</Text>
