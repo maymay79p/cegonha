@@ -91,8 +91,8 @@ APTO: 77
 `, {
   nome: null,
   cpf: null,
-  bloco: 'D',
-  apartamento: '77',
+  bloco: null,
+  apartamento: null,
 });
 
 caso('morador abreviado', `
@@ -220,3 +220,27 @@ const enderecoA={cep:'96400000',rua:'R. das Flores',numero:'150',bairro:'Centro'
 const etiqueta={nome:null,bloco:null,apartamento:null,cep:'96400-000',rua:'Rua das Flores',numero:'150',bairro:'Centro',cidade:'Bagé',estado:'RS'};
 assert.ok(calcularCompatibilidadeOCR(etiqueta,enderecoA)>calcularCompatibilidadeOCR(etiqueta,{cep:'12345678',rua:'Rua Azul',numero:'20',bairro:'Outro',cidade:'Pelotas',estado:'RS'}));
 assert.ok(calcularCompatibilidadeOCR({nome:null,bloco:null,apartamento:null,cep:'96400-000'},enderecoA)>0);
+
+// Modelos inspirados nas quatro etiquetas fornecidas, com dados inventados.
+// Não reproduzir informações pessoais das imagens originais.
+const vazio={nome:null,cpf:null,cep:null,rua:null,numero:null,bairro:null,cidade:null,estado:null,bloco:null,apartamento:null};
+caso('etiqueta de transportadora com destinatário repetido no rodapé fiscal', 
+  'Nádia Ferreira Costa\n(NO20261126164242)\nEndereço: Rua das Acácias, 470\nBelenzinho\nCEP: 03123-010\nCidade de destino : São Paulo, São Paulo\nComplemento : Ap 19 Referência: Rua sem saída\nR\n1 - Saída\nNúmero 987654 Série 8\nChave de acesso\n35261035375314000153550060000000000000000000\nProtocolo de Autorização de uso\n1352644964173 22/10/2026 11:26:08\nRemetente: Loja Exemplo\nCNPJ: 00000000000000\nINSCRIÇÃO ESTADUAL\nDESTINATÁRIO: Nádia Ferreira Costa\nUF: SP', 
+  {nome:'Nádia Ferreira Costa',rua:'Rua das Acácias',numero:'470',bairro:'Belenzinho',cep:'03123-010',cidade:'São Paulo',estado:'SP',apartamento:'19',cpf:null});
+caso('marketplace com remetente separado e danfe', 
+  'DESTINATÁRIO\nSHOPEE\nNádia Ferreira Costa\nRua das Acácias, 470 - AP 19\nSão Paulo - SP\nBairro: Belenzinho\nCEP: 03123-010\nPedido: 87654321\nSAO07\nLSP-07-X\nJNE-01\nCOLETA\nREMETENTE\nCarlos Souza Lima\nRua do Remetente, 888\nBairro Centro\nCEP: 96400-000\nBagé - RS\nDANFE SIMPLIFICADO - ETIQUETA\nNF:384', 
+  {nome:'Nádia Ferreira Costa',rua:'Rua das Acácias',numero:'470',apartamento:'19',bairro:'Belenzinho',cep:'03123-010',cidade:'São Paulo',estado:'SP',bloco:null,cpf:null});
+caso('somente remetente com rua, bairro e CEP', 'REMETENTE\nCarlos Souza Lima\nRua Maria José, nº 470 - apto 19\nBela Vista - São Paulo - SP\nCep: 01324-010.',vazio);
+caso('código de produto sem endereço de entrega', 'X001ABC123\nshiptoolkit.com is the best tool website for\nmaking labels.\nNew ABC-123-XYZ\nMade in Brazil',vazio);
+caso('dados fiscais não entram como endereço', 'DESTINATÁRIO: Ana Costa Lima\nDANFE SIMPLIFICADO\nNúmero: 384\nCEP: 12345-678\nUF: SP',{nome:'Ana Costa Lima',numero:null,cep:null,estado:null});
+caso('endereço sem rótulo de destinatário', 'Ana Costa Lima\nR. das Flores, nº 150 - apto 19\nCentro - Bagé - RS\nCEP: 96400-000',{nome:'Ana Costa Lima',rua:'R. das Flores',numero:'150',bairro:'Centro',cidade:'Bagé',estado:'RS',apartamento:'19',cep:'96400-000'});
+caso('rótulo e nome sem espaços', 'DESTINATÁRIO:Ana Costa Lima\nCEP:96400-000\nRua das Flores, 150',{nome:'Ana Costa Lima',cep:'96400-000',rua:'Rua das Flores',numero:'150'});
+caso('destinatário sem endereço mas com remetente completo', 'DESTINATÁRIO: Ana Costa Lima\nREMETENTE\nCarlos Souza Lima\nRua Maria José, 470\nCEP: 01324-010',{nome:'Ana Costa Lima',rua:null,cep:null,numero:null});
+caso('CEP com pequenas trocas de caracteres', 'DESTINATÁRIO: Ana Costa Lima\nCEP: 964OO-OOO',{cep:'96400-000'});
+caso('cidade escrita por extenso', 'DESTINATÁRIO: Ana Costa Lima\nCidade de destino: Bagé, Rio Grande do Sul',{cidade:'Bagé',estado:'RS'});
+caso('sem destinatário legível e sem endereço', 'DESTINATÁRIO\nSHOPEE\nSAO07\nPedido: 12345678\nREMETENTE\nCarlos Souza Lima\nCEP: 01324-010',vazio);
+assert.equal(calcularCompatibilidadeOCR(vazio,{nome:'Carlos Souza Lima',cep:'01324-010'},'REMETENTE Carlos Souza Lima'),0,'Remetente não pode ser sugerido pelo texto bruto');
+assert.equal(calcularCompatibilidadeOCR({...vazio,cidade:'Bagé',estado:'RS'},{nome:'Ana Costa Lima',cidade:'Bagé',estado:'RS'}),0,'Cidade e estado compartilhados não identificam um morador');
+assert.ok(calcularCompatibilidadeOCR({...vazio,cep:'96400-000'},{cep:'96400-000'})<=0.45,'CEP isolado não é uma confirmação');
+assert.equal(calcularCompatibilidadeOCR({...vazio,nome:'Ana Costa Lima',cep:'96400-000'},{nome:'Carlos Souza Ferreira',cep:'96400-000'}),0,'Mesmo CEP não corrige nome incompatível');
+console.log('Modelos de etiquetas, isolamento de remetente e dados fiscais, CEP imperfeito e ausência de destinatário validados.');
