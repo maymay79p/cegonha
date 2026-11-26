@@ -44,7 +44,9 @@ if (webId.startsWith(`${projetoNumero}-`) && webId.endsWith('.apps.googleusercon
   falhar('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID não corresponde ao projeto OAuth do Cegonha.');
 }
 
-if (androidId.startsWith(`${projetoNumero}-`) && androidId.endsWith('.apps.googleusercontent.com')) {
+if (!androidId) {
+  console.warn('Android Client ID não versionado: valide o cliente e SHA-1 no Firebase antes de testar o Google Sign-In.');
+} else if (androidId.startsWith(`${projetoNumero}-`) && androidId.endsWith('.apps.googleusercontent.com')) {
   ok('Android Client ID pertence ao projeto OAuth esperado.');
 } else {
   falhar('EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID não corresponde ao projeto OAuth do Cegonha.');

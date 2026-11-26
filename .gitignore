@@ -51,3 +51,7 @@ ui-debug*.log
 # generated native folders
 /ios
 /android
+
+# Segredos locais do emulador
+.secret.local
+functions/.secret.local

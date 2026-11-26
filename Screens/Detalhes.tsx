@@ -80,7 +80,8 @@ export default function Detalhes({route,navigation}:any){
 
   async function retirar(){
     if(!ehPortaria)return;
-    if(temCodigo&&codigoDigitado.replace(/\D/g,'').length!==6){
+    if(!temCodigo){Alert.alert('Código indisponível','Esta encomenda antiga precisa de regularização pela administração.');return;}
+    if(codigoDigitado.replace(/\D/g,'').length!==6){
       Alert.alert('Código obrigatório','Digite os 6 dígitos apresentados pelo morador.');
       return;
     }

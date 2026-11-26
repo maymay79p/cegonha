@@ -50,6 +50,9 @@ jobs:
       - name: Instalar dependências reproduzíveis das Functions
         run: npm ci --prefix functions --no-audit --no-fund
 
+      - name: Configurar secret fictício apenas para o emulador
+        run: printf 'OCR_SPACE_API_KEY=helloworld\n' > functions/.secret.local
+
       - name: Validar fluxo completo, vínculo e regras do Firestore
         run: npx firebase-tools@latest emulators:exec --only auth,firestore,functions --project demo-cegonha "node scripts/test-vinculo-emulator.mjs && node scripts/test-comunidade-seguranca-emulator.mjs"
 

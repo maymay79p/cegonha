@@ -17,7 +17,7 @@ Execute `npm run check:google-auth`. A checagem confirma:
 - package Android `com.maymay79p.cegonha`;
 - plugin nativo Google Sign-In no `app.json`;
 - dependência `@react-native-google-signin/google-signin`;
-- Web Client ID e Android Client ID pertencentes ao mesmo projeto OAuth/Firebase;
+- Web Client ID pertencente ao projeto OAuth/Firebase; Android Client ID é verificado quando informado (a configuração real deve ser conferida no console);
 - número do projeto Firebase coerente;
 - perfis EAS `development` e `preview` configurados para APK.
 

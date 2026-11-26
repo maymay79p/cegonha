@@ -42,6 +42,6 @@ console.log('Somente Google Sign-In nativo e push remoto precisam da development
 console.log('  npm run rebuild:android');
 console.log('  npm run dev');
 console.log('');
-console.log('Firebase básico (regras, sem Functions/Blaze):');
-console.log('  npm run firebase:deploy');
+console.log('Firebase (regras e Functions; configure OCR_SPACE_API_KEY no Secret Manager antes):');
+console.log('  npm run firebase:deploy:prod');
 console.log('');
