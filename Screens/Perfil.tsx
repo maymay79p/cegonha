@@ -26,6 +26,7 @@ export default function Perfil({ navigation }: any) {
   const { colors, mode, setMode } = useTheme();
   const feedback = useFeedback();
   const ehPortaria = perfil?.tipo === 'porteiro';
+  const destaque=ehPortaria?colors.porter:colors.accent;
   const styles = useMemo(() => makeStyles(colors, ehPortaria), [colors, ehPortaria]);
 
   const [nome, setNome] = useState('');

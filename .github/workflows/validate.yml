@@ -59,14 +59,14 @@ jobs:
       - name: Validar fluxo completo, vínculo e regras do Firestore
         run: npx firebase-tools@latest emulators:exec --only auth,firestore --project demo-cegonha "node scripts/test-vinculo-emulator.mjs && node scripts/test-comunidade-seguranca-emulator.mjs"
 
+      - name: Validar bundle do Expo Go
+        run: npm run check:expo-go
+
       - name: Conferir versões esperadas pelo Expo
         run: npx expo install --check
 
       - name: Executar Expo Doctor
         run: npx expo-doctor@latest
-
-      - name: Validar bundle do Expo Go
-        run: npm run check:expo-go
 
       - name: Validar prebuild Android dos recursos nativos
         shell: bash

@@ -56,3 +56,9 @@ Os testes automatizados não enviam imagens reais para o OCR.Space. Eles validam
 ## Teste físico antes da apresentação
 
 Mesmo com CI aprovado, a versão apresentada deve ser instalada em pelo menos um aparelho Android e percorrer manualmente: login, vínculo, OCR/cadastro manual, aviso ao Morador, código de retirada e confirmação pela Portaria.
+
+## Acessibilidade e relatórios
+
+`npm run test:acessibilidade` verifica preferências, tamanho, peso de fonte, redução de movimento, contraste sobre botões e duração dos avisos. `npm run test:relatorios` verifica médias válidas, registros inválidos, zero, ausência de dados, arredondamento e ranking por UID.
+
+Verificação em aparelho Android/iOS (não substituída por testes unitários): no Perfil > Acessibilidade, selecionar 130%, ativar texto mais forte e alto contraste em claro/escuro, abrir OCR, denúncia e confirmação de retirada, verificar que os botões permanecem acessíveis; ativar TalkBack/VoiceOver e testar aviso acessível; ativar vibração e testar o mesmo aviso; alternar feedback visual reforçado; ativar redução de animações e navegar entre telas e modais; reiniciar o app e confirmar que as preferências persistiram. A fala usa o leitor de tela do sistema; a vibração depende do aparelho. Não pressupor que os testes de cálculo confirmam a experiência em dispositivo físico.

@@ -1,6 +1,6 @@
 import { duracaoAviso, corSobreFundo } from '../utils/acessibilidade';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert as RNAlert, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert as RNAlert, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText as Text } from '../components/AppText';
 import { useTheme } from './ThemeContext';
@@ -160,7 +160,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
           const cancelavel = dialog?.actions?.some(a => a.style === 'cancel');
           if (cancelavel) dismiss();
         }}/>
-        {!!dialog && <View style={styles.dialog} accessibilityViewIsModal>
+        {!!dialog && <View style={styles.dialog} accessibilityViewIsModal><ScrollView contentContainerStyle={{padding:22}} style={{flexGrow:0}} keyboardShouldPersistTaps="handled">
           <View style={[styles.dialogIcon,{backgroundColor:`${toneColor(colors,dialog.tone)}1F`}]}>
             <Ionicons name={ICONS[dialog.tone]} size={27} color={toneColor(colors,dialog.tone)}/>
           </View>
@@ -181,7 +181,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               </TouchableOpacity>;
             })}
           </View>
-        </View>}
+        </ScrollView></View>}
       </View>
     </Modal>
   </FeedbackContext.Provider>;
@@ -200,7 +200,7 @@ function makeStyles(colors: ThemeColors) {
     toastTitle:{fontSize:15,fontWeight:'700',color:colors.text},
     toastMessage:{fontSize:14,lineHeight:19,color:colors.muted,marginTop:1},
     overlay:{flex:1,backgroundColor:'rgba(0,0,0,0.42)',alignItems:'center',justifyContent:'center',padding:24},
-    dialog:{width:'100%',maxWidth:440,backgroundColor:colors.surface,borderRadius:radius.large,borderWidth:1,borderColor:colors.border,padding:22,...shadow},
+    dialog:{width:'100%',maxWidth:440,maxHeight:'90%',backgroundColor:colors.surface,borderRadius:radius.large,borderWidth:1,borderColor:colors.border,...shadow},
     dialogIcon:{width:50,height:50,borderRadius:25,alignItems:'center',justifyContent:'center',marginBottom:14},
     dialogTitle:{fontSize:25,fontWeight:'700',color:colors.text},
     dialogMessage:{fontSize:16,lineHeight:22,color:colors.muted,marginTop:7},
