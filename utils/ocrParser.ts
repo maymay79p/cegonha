@@ -16,6 +16,14 @@ const ALIASES_NOME_DESTINO = [
   'nome do recebedor',
   'destinatario',
   'destinataria',
+  'nome destinatario',
+  'nome do destinatário',
+  'entregar para',
+  'entregar a',
+  'entrega para',
+  'destino',
+  'ship to',
+  'recipient',
   'dest',
   'recebedor',
   'recebedora',
@@ -35,6 +43,10 @@ const ALIASES_NOME_DESTINO = [
 const ALIASES_REMETENTE = [
   'nome do remetente',
   'remetente',
+  'sender',
+  'ship from',
+  'enviado por',
+  'origem',
   'rem',
 ];
 
@@ -90,42 +102,27 @@ function canon(valor = '') {
 function limparInicioValor(valor = '') {
   return valor
     .replace(/^\s*(?:[:#=\-–—.]\s*)+/g, '')
-    .replace(/^\s*n(?:[º°o]|ro)?\.?\s*/i, '')
+    .replace(/^\s*n(?:[º°o]|ro)\.?\s*(?=\d)/i, '')
     .trim();
 }
 
 function detectarRotulo(linha: string, aliases: string[]) {
   const original = linha.trim();
-  const normalizada = canon(original);
-  const ordenados = [...aliases].sort((a, b) => b.length - a.length);
-
-  for (const alias of ordenados) {
-    const chave = canon(alias);
-    if (normalizada === chave) return { encontrou: true, valor: '' };
-    if (!normalizada.startsWith(chave)) continue;
-    const restoCanon = normalizada.slice(chave.length);
-    if (!/^(?:\s|[:#=\.\-–—/])/.test(restoCanon)) continue;
-
-    const qtdPalavras = chave.split(/\s+/).length;
-    const tokens = original.split(/\s+/);
-    let resto = tokens.slice(qtdPalavras).join(' ');
-
-    if (qtdPalavras === 1) {
-      const primeiro = tokens[0] || '';
-      const sobraPrimeiro = primeiro.replace(/^[^:#=\-–—/]*[:#=\.\-–—/]+/, '');
-      if (sobraPrimeiro && sobraPrimeiro !== primeiro) {
-        resto = [sobraPrimeiro, ...tokens.slice(1)].join(' ');
-      }
-    }
-
-    return { encontrou: true, valor: limparInicioValor(resto) };
+  const normalizada = semAcento(original).toLowerCase();
+  for (const alias of [...aliases].sort((a,b)=>b.length-a.length)) {
+    const chave = canon(alias).replace(/\s+/g,'\\s+');
+    const match = normalizada.match(new RegExp('^'+chave+'(?=$|[\\s:#=.\\-–—/])'));
+    if(match)return {encontrou:true,valor:limparInicioValor(original.slice(match[0].length))};
   }
-
   return { encontrou: false, valor: '' };
 }
 
+const RUA = /^(?:(?:endere[cç]o(?: de entrega)?|logradouro)\s*[:\-]?\s*)?(?:rua|r\.?|avenida|av\.?|travessa|tv\.?|alameda|estrada|rodovia|pra[cç]a|largo|viela|passagem|servid[aã]o|quadra)\s+/i;
+const FISCAL = /^(?:danfe\b|nota fiscal\b|chave de acesso\b|protocolo de autoriza[cç][aã]o\b|1\s*[-–]\s*sa[ií]da\b|inscri[cç][aã]o estadual\b|c[oó]digo de barras\b|barcode\b)/i;
+const META = /^(?:pedido|order|rastreio|tracking|transportadora|shopee|mercado livre|amazon|correios|sedex|pac|coleta|envio previsto|refer[eê]ncia|telefone|fone|celular|cnpj|cpf|nf\b|s[eé]rie\b|emiss[aã]o\b|made in\b|sample\b|shiptoolkit\b|new\b|produto\b|sku\b|qrcode\b|qr code\b|rota\b|hub\b|log[ií]stica\b|c[oó]digo\b|volume\b|peso\b|\(?NO\d)/i;
+const ENDERECO_ROTULOS = ['endereco','endereco de entrega','logradouro','cep','bairro','cidade','cidade de destino','municipio','estado','uf','numero','complemento','referencia'];
 function ehRotuloConhecido(linha: string) {
-  return [ALIASES_NOME_DESTINO, ALIASES_REMETENTE, ALIASES_CPF, ALIASES_BLOCO, ALIASES_APARTAMENTO]
+  return [ALIASES_NOME_DESTINO, ALIASES_REMETENTE, ALIASES_CPF, ALIASES_BLOCO, ALIASES_APARTAMENTO, ENDERECO_ROTULOS]
     .some(lista => detectarRotulo(linha, lista).encontrou);
 }
 
@@ -133,6 +130,7 @@ function limparNome(valor = '') {
   let nome = valor
     .replace(/[|_]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\s*\((?:NO|PEDIDO|ORDER|ID)?\s*\d[\w-]*\)\s*$/i,'')
     .trim();
 
   nome = nome.split(/\s+(?=(?:cpf|doc(?:umento)?|bloco|bl\.?|torre|apartamento|apto|apt\.?|ap\.?|unidade|cep|endere[cç]o|telefone|fone|celular)\b)/i)[0].trim();
@@ -143,7 +141,7 @@ function limparNome(valor = '') {
 function pareceNome(valor = '') {
   const nome = limparNome(valor);
   if (!nome || nome.length < 4 || nome.length > 80) return false;
-  if (/\d/.test(nome) || PALAVRAS_NAO_NOME.test(nome)) return false;
+  if (/\d/.test(nome) || PALAVRAS_NAO_NOME.test(nome) || META.test(nome) || FISCAL.test(nome) || RUA.test(nome) || /\b(?:ltda|eireli|comercio|comércio|logistica|logística|express|shipping|sample|website|delivery|referencia|referência)\b/i.test(nome)) return false;
   const palavras = nome.split(/\s+/).filter(Boolean);
   const significativas = palavras.filter(p => semAcento(p).replace(/[^A-Za-z]/g, '').length >= 2);
   return palavras.length >= 2 && significativas.length >= 2;
@@ -165,6 +163,7 @@ function valorNasProximasLinhas(
       if (validado) return validado;
     }
 
+    if (ehRotuloConhecido(linha) || META.test(linha) || FISCAL.test(linha) || RUA.test(linha)) break;
     const validadoDireto = validar(linha);
     if (validadoDireto) return validadoDireto;
 
@@ -246,35 +245,146 @@ function extrairBlocoApartamento(linhas: string[], texto: string) {
   return { bloco, apartamento };
 }
 
-function nomeFallback(linhas: string[]) {
-  return linhas.find(linha => pareceNome(linha) && !ehRotuloConhecido(linha)) ?
-    limparNome(linhas.find(linha => pareceNome(linha) && !ehRotuloConhecido(linha)) || '') : null;
+const UF_NOMES:Record<string,string> = {
+  acre:'AC',alagoas:'AL',amapa:'AP',amazonas:'AM',bahia:'BA',ceara:'CE','distrito federal':'DF','espirito santo':'ES',goias:'GO',maranhao:'MA','mato grosso':'MT','mato grosso do sul':'MS','minas gerais':'MG',para:'PA',paraiba:'PB',parana:'PR',pernambuco:'PE',piaui:'PI','rio de janeiro':'RJ','rio grande do norte':'RN','rio grande do sul':'RS',rondonia:'RO',roraima:'RR','santa catarina':'SC','sao paulo':'SP',sergipe:'SE',tocantins:'TO'
+};
+const UFS=new Set(Object.values(UF_NOMES));
+const DESTINO_EXPLICITO=ALIASES_NOME_DESTINO.filter(a=>!['nome','cliente','mor','morador','moradora','rec'].includes(a));
+function estadoDe(valor:string){
+  const v=canon(valor).replace(/\.$/,'');
+  return UFS.has(v.toUpperCase())?v.toUpperCase():UF_NOMES[v]||null;
+}
+function cortarCampos(valor:string){
+  return valor.split(/\s+(?=(?:cep|bairro|cidade(?: de destino)?|municipio|munic[ií]pio|estado|uf|complemento|refer[eê]ncia|pedido|cpf|cnpj|telefone|rastreio|remetente|destinat[aá]rio)\s*[:=])/i)[0].replace(/[,;|\s]+$/,'').trim();
+}
+function campo(linhas:string[],aliases:string[]){
+  for(let i=0;i<linhas.length;i++){
+    const achou=detectarRotulo(linhas[i],aliases);
+    if(!achou.encontrou)continue;
+    if(achou.valor)return cortarCampos(achou.valor);
+    const prox=linhas[i+1];
+    if(prox&&!ehRotuloConhecido(prox)&&!META.test(prox)&&!FISCAL.test(prox))return cortarCampos(prox);
+  }
+  return null;
+}
+function cepDe(linhas:string[]){
+  for(const l of linhas){
+    const m=l.match(/\bcep\s*[:#=.-]?\s*([0-9OQILo qil]{5,8}[-.\s]?[0-9OQILoqil]{0,3})/i);
+    if(m){const d=normalizarNumeroOCR(m[1]).replace(/[\s.-]/g,'');if(/^\d{8}$/.test(d))return d.slice(0,5)+'-'+d.slice(5);}
+    const n=l.match(/\b(\d{5})[- ](\d{3})\b/);
+    if(n&&!META.test(l))return n[1]+'-'+n[2];
+  }
+  // CEP sem hífen só quando estiver claramente rotulado.
+  const valor=campo(linhas,['cep']);
+  if(valor){const d=normalizarNumeroOCR(valor).replace(/[\s.-]/g,'');if(/^\d{8}$/.test(d))return d.slice(0,5)+'-'+d.slice(5);}
+  return null;
+}
+function enderecoDe(linhas:string[]){
+  let original=linhas.find(l=>RUA.test(l))||campo(linhas,['endereco de entrega','endereco','logradouro'])||'';
+  original=original.replace(/^(?:endere[cç]o(?: de entrega)?|logradouro)\s*[:\-]?\s*/i,'');
+  let trecho=cortarCampos(original).split(/\s+(?=(?:bloco|blc|bl\.|torre|apartamento|apto|apt\.|ap\.|unidade|complemento|refer[eê]ncia)\b)/i)[0].trim();
+  const n=trecho.match(/(?:,\s*|\s+n(?:[º°o]|ro)?\.?\s*|\s+)(\d{1,6}[A-Za-z]?|s\/n)(?=\s*(?:[,;–—-]|$))/i);
+  let rua=(n?trecho.slice(0,n.index):trecho.split(/[,;]/)[0]).replace(/[,;\s-]+$/,'').trim()||null;
+  let numero=n?.[1]||null;
+  const separado=campo(linhas,['numero','nº','n°']);
+  if(!numero&&separado&&/^(?:\d{1,6}[a-z]?|s\/n)$/i.test(separado))numero=separado;
+  // Rua sem número, na linha seguinte.
+  if(!numero&&original){
+    const i=linhas.findIndex(l=>l.includes(original));
+    const prox=linhas[i+1]||'';
+    if(i>=0&&/^(?:n[º°o]\s*)?\d{1,6}[a-z]?$/i.test(prox))numero=prox.replace(/^n[º°o]\s*/i,'');
+  }
+  if(rua&&!/[a-zÀ-ÿ]{2}/i.test(rua))rua=null;
+  let bairro=campo(linhas,['bairro','distrito']);
+  let cidade=campo(linhas,['cidade de destino','cidade','municipio']);
+  let estado=estadoDe(campo(linhas,['estado','uf'])||'');
+  function localidade(valor:string){
+    const partes=valor.split(/\s*[-–—,/]\s*/).filter(Boolean);
+    if(partes.length<2)return null;
+    const uf=estadoDe(partes[partes.length-1]);
+    if(!uf)return null;
+    const city=partes[partes.length-2];
+    if(!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'-]{1,60}$/.test(city)||META.test(city)||RUA.test(city))return null;
+    return {cidade:city,estado:uf,bairro:partes.length>=3?partes.slice(0,-2).join(' - '):null};
+  }
+  if(cidade){
+    const local=localidade(cidade);
+    if(local){cidade=local.cidade;estado=estado||local.estado;}
+  }
+  for(const l of linhas){
+    if(RUA.test(l)||META.test(l)||FISCAL.test(l)||detectarRotulo(l,ALIASES_NOME_DESTINO).encontrou)continue;
+    const v=l.replace(/^(?:cidade(?: de destino)?|munic[ií]pio)\s*[:\-]?\s*/i,'').replace(/\s+CEP\s*[:\-]?.*$/i,'');
+    const local=localidade(v);
+    if(local){cidade=cidade||local.cidade;estado=estado||local.estado;bairro=bairro||local.bairro;break;}
+  }
+  // Bairro isolado antes do CEP (layout compacto com endereço na linha anterior).
+  if(!bairro){
+    const i=linhas.findIndex(l=>/^cep\b/i.test(l));
+    const ant=linhas[i-1]||'';
+    if(i>0&&RUA.test(linhas[i-2]||'')&&!ehRotuloConhecido(ant)&&!META.test(ant)&&!FISCAL.test(ant)&&!RUA.test(ant)&&/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'-]{1,45}$/.test(ant))bairro=ant;
+  }
+  return {cep:cepDe(linhas),rua,numero,bairro,cidade,estado};
+}
+function linhasDestino(texto:string){
+  // Alguns motores juntam rótulos da mesma coluna numa linha.
+  const todas=texto.replace(/\r/g,'').split('\n').flatMap(l=>l.replace(/\s+(?=(?:REMETENTE|DESTINAT[AÁ]RIO|SHIP FROM|SHIP TO)\s*:)/gi,'\n').split('\n')).map(v=>v.trim()).filter(Boolean);
+  const blocos:string[][]=[];
+  let atual:string[]=[];
+  let tipo:'neutro'|'destino'|'remetente'|'fiscal'='neutro';
+  let destinoFiscal:string|null=null;
+  const fechar=()=>{if(atual.length&&(tipo==='neutro'||tipo==='destino'))blocos.push(atual);atual=[];};
+  for(const l of todas){
+    if(FISCAL.test(l)){fechar();tipo='fiscal';continue;}
+    if(detectarRotulo(l,ALIASES_REMETENTE).encontrou){fechar();tipo='remetente';continue;}
+    const dest=detectarRotulo(l,DESTINO_EXPLICITO);
+    if(dest.encontrou){
+      if(tipo==='fiscal'){if(pareceNome(dest.valor))destinoFiscal=limparNome(dest.valor);continue;}
+      if(tipo==='destino'){atual.push(l);continue;}
+      fechar();tipo='destino';atual=[l];continue;
+    }
+    if(tipo==='neutro'||tipo==='destino')atual.push(l);
+  }
+  fechar();
+  const temEndereco=(ls:string[])=>ls.some(l=>RUA.test(l)||detectarRotulo(l,['endereco','logradouro','cep','bairro','cidade de destino']).encontrou);
+  const explicitos=blocos.filter(ls=>detectarRotulo(ls[0],DESTINO_EXPLICITO).encontrou);
+  const neutros=blocos.filter(ls=>!detectarRotulo(ls[0],DESTINO_EXPLICITO).encontrou);
+  // Bloco explícito com endereço tem precedência; nome isolado no rodapé fiscal
+  // não deve apagar o endereço de entrega acima.
+  const principal=explicitos.find(temEndereco)||explicitos.find(ls=>ls.length>1)||explicitos[0];
+  const neutro=neutros.find(temEndereco);
+  const limpas=(ls:string[])=>ls.filter(l=>!META.test(l)&&!FISCAL.test(l));
+  if(principal){
+    if(!temEndereco(principal)&&neutro){
+      const nomeExp=extrairNomePorRotulo(principal,ALIASES_NOME_DESTINO);
+      const nomeNeutro=neutro.find(l=>pareceNome(l)&&!ehRotuloConhecido(l));
+      // Só junta regiões se o nome coincide ou se o topo tem endereço sem nome.
+      if(!nomeNeutro||(nomeExp&&similaridadeNomeOCR(nomeExp,nomeNeutro)>=.85))return [...limpas(principal),...limpas(neutro)];
+    }
+    return limpas(principal);
+  }
+  if(neutro){
+    const ls=limpas(neutro);
+    return destinoFiscal?['DESTINATÁRIO: '+destinoFiscal,...ls]:ls;
+  }
+  if(destinoFiscal)return ['DESTINATÁRIO: '+destinoFiscal];
+  // Nome sem endereço só é confiável com um rótulo reconhecido.
+  const rotulado=neutros.find(ls=>ls.some(l=>detectarRotulo(l,ALIASES_NOME_DESTINO).encontrou));
+  return rotulado?limpas(rotulado):[];
 }
 
 export function extrairDadosEtiqueta(texto: string): DadosEtiquetaOCR {
-  const todas = texto.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
-  const indiceDestino = todas.findIndex(l => detectarRotulo(l, ALIASES_NOME_DESTINO).encontrou);
-  const indiceRemetente = todas.findIndex(l => detectarRotulo(l, ALIASES_REMETENTE).encontrou);
-  const linhas = indiceDestino >= 0
-    ? todas.slice(indiceDestino, indiceRemetente > indiceDestino ? indiceRemetente : undefined)
-    : todas;
-  const destino = linhas.join('\n');
-  let nome = extrairNomePorRotulo(linhas, ALIASES_NOME_DESTINO);
-  if (!nome && indiceRemetente < 0) nome = nomeFallback(linhas);
-  const { bloco, apartamento } = extrairBlocoApartamento(linhas, destino);
-  const cepMatch = destino.match(/\b\d{5}[- ]?\d{3}\b/);
-  const cep = cepMatch ? cepMatch[0].replace(/(\d{5})[- ]?(\d{3})/, '$1-$2') : null;
-  const endereco = linhas.find(l => /^(?:(?:endere[cç]o|logradouro)\s*[:\-]?\s*)?(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+/i.test(l)) || '';
-  const limpo = endereco.replace(/^(?:endere[cç]o|logradouro)\s*[:\-]?\s*/i,'');
-  const numeroMatch = limpo.match(/(?:,\s*|\bn[º°o.]?\s*|\s)(\d{1,6})(?=\s*(?:[,;\-]|$|bloco|apto|apartamento))/i);
-  const rua = (numeroMatch ? limpo.slice(0,numeroMatch.index).replace(/[,;\s]+$/,'') : limpo.split(/[,;]/)[0]).trim() || null;
-  const numero = numeroMatch?.[1] || destino.match(/\b(?:n[uú]mero|n[º°])\s*[:.]?\s*(\d{1,6})/i)?.[1] || null;
-  const bairro = destino.match(/(?:^|\n|[,;])\s*bairro\s*[:\-]?\s*([^\n,;]+)/i)?.[1]?.trim() || null;
-  const uf = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO';
-  const local = linhas.map(l=>l.match(new RegExp('^(?:cidade\\s*[:\\-]?\\s*)?([A-Za-zÀ-ÿ ]{3,60})\\s*[-/,]\\s*('+uf+')\\b','i'))).find(Boolean);
-  const cidade = local?.[1]?.trim() || destino.match(/(?:^|\n)cidade\s*[:\-]?\s*([^\n,;]+)/i)?.[1]?.trim() || null;
-  const estado = local?.[2]?.toUpperCase() || destino.match(new RegExp('(?:estado|UF)\\s*[:\\-]?\\s*('+uf+')\\b','i'))?.[1]?.toUpperCase() || null;
-  return { nome, cpf: null, bloco, apartamento, cep, rua, numero, bairro, cidade, estado };
+  const linhas=linhasDestino(texto);
+  let nome=extrairNomePorRotulo(linhas,ALIASES_NOME_DESTINO);
+  if(!nome){
+    const i=linhas.findIndex(l=>RUA.test(l)||detectarRotulo(l,['endereco','logradouro']).encontrou);
+    if(i>0){
+      const anteriores=linhas.slice(Math.max(0,i-3),i).reverse();
+      const n=anteriores.find(l=>pareceNome(l)&&!ehRotuloConhecido(l));
+      if(n)nome=limparNome(n);
+    }
+  }
+  const {bloco,apartamento}=extrairBlocoApartamento(linhas,linhas.join('\n'));
+  return {nome,cpf:null,bloco,apartamento,...enderecoDe(linhas)};
 }
 
 function levenshtein(a: string, b: string) {
@@ -306,37 +416,32 @@ export function similaridadeNomeOCR(a = '', b = '') {
   return Math.max(base, cobertura * 0.92);
 }
 
-function nomeNoTexto(nome = '', texto = '') {
-  const nomeNormalizado = normalizarOCR(nome);
-  const textoNormalizado = normalizarOCR(texto);
-  if (!nomeNormalizado || !textoNormalizado) return 0;
-  if (textoNormalizado.includes(nomeNormalizado)) return 1;
-
-  const tokensNome = canon(nome).split(/[^a-z0-9]+/).filter(t => t.length >= 3);
-  const tokensTexto = new Set(canon(texto).split(/[^a-z0-9]+/).filter(Boolean));
-  if (tokensNome.length < 2) return 0;
-  const encontrados = tokensNome.filter(t => tokensTexto.has(t)).length;
-  const cobertura = encontrados / tokensNome.length;
-  return cobertura >= 0.75 ? cobertura * 0.9 : 0;
-}
-
 export function calcularCompatibilidadeOCR(dados: DadosEtiquetaOCR, morador: any, textoBruto = '') {
   const partes: { valor: number; peso: number }[] = [];
   const nomeExtraido = dados.nome ? similaridadeNomeOCR(dados.nome, morador.nome || '') : 0;
-  const nomeContexto = dados.nome ? 0 : nomeNoTexto(morador.nome || '', textoBruto);
-  const nomeScore = Math.max(nomeExtraido, nomeContexto);
+  // Nunca procurar nomes no texto integral: pode conter o remetente.
+  const nomeScore = nomeExtraido;
+  const temNome=dados.nome!=null&&dados.nome.trim()!=='';
+  const aptIgual=!!dados.apartamento&&normalizarOCR(dados.apartamento)===normalizarOCR(morador.apartamento||'');
+  const cepIgual=!!dados.cep&&somenteDigitosOCR(dados.cep)===somenteDigitosOCR(morador.cep||'');
+  // Um nome incompatível não deve ganhar só por morar no mesmo prédio.
+  if(temNome&&nomeScore<0.40)return 0;
   if (dados.nome || nomeScore > 0) partes.push({ valor: nomeScore >= 0.45 ? nomeScore : 0, peso: 0.55 });
   if (dados.bloco) partes.push({ valor: normalizarOCR(dados.bloco) === normalizarOCR(morador.bloco || '') ? 1 : 0, peso: 0.10 });
   if (dados.apartamento) partes.push({ valor: normalizarOCR(dados.apartamento) === normalizarOCR(morador.apartamento || '') ? 1 : 0, peso: 0.35 });
   // Endereço auxilia na identificação; nomes e unidades têm peso maior.
   const ruaNormalizada=(valor:string)=>normalizarOCR(valor.replace(/^\s*(?:rua|r\.|avenida|av\.|travessa|tv\.|logradouro)\s+/i,''));
   if(dados.cep)partes.push({valor:somenteDigitosOCR(dados.cep)===somenteDigitosOCR(morador.cep||'')?1:0,peso:0.12});
-  if(dados.rua){const a=ruaNormalizada(dados.rua),b=ruaNormalizada(morador.rua||'');partes.push({valor:a&&b&&a===b?1:0,peso:0.15});}
+  const ruaIgual=!!dados.rua&&!!morador.rua&&ruaNormalizada(dados.rua)===ruaNormalizada(morador.rua);
+  const numeroIgual=!!dados.numero&&normalizarOCR(dados.numero)===normalizarOCR(morador.numero||'');
+  if(dados.rua)partes.push({valor:ruaIgual?1:0,peso:0.15});
   if(dados.numero)partes.push({valor:normalizarOCR(dados.numero)===normalizarOCR(morador.numero||'')?1:0,peso:0.08});
   if(dados.bairro)partes.push({valor:normalizarOCR(dados.bairro)===normalizarOCR(morador.bairro||'')?1:0,peso:0.05});
   if(dados.cidade)partes.push({valor:normalizarOCR(dados.cidade)===normalizarOCR(morador.cidade||'')?1:0,peso:0.04});
   if(dados.estado)partes.push({valor:normalizarOCR(dados.estado)===normalizarOCR(morador.estado||'')?1:0,peso:0.01});
   if (!partes.length) return 0;
+  if(!temNome&&!aptIgual&&!cepIgual&&!(ruaIgual&&numeroIgual))return 0;
   const pesoTotal = partes.reduce((s, p) => s + p.peso, 0);
-  return partes.reduce((s, p) => s + p.valor * p.peso, 0) / pesoTotal;
+  const score=partes.reduce((s, p) => s + p.valor * p.peso, 0) / pesoTotal;
+  return Math.min(score,temNome?1:aptIgual ? .75 : cepIgual&&ruaIgual&&numeroIgual ? .65 : .45);
 }
