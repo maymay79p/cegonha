@@ -39,6 +39,12 @@ export default function Detalhes({route,navigation}:any){
   const [loading,setLoading]=useState(false);
   const [modalRetirada,setModalRetirada]=useState(false);
   const [codigoDigitado,setCodigoDigitado]=useState('');
+  const [codigoPrivado,setCodigoPrivado]=useState('');
+  useEffect(()=>{
+    setCodigoPrivado('');
+    if(!ehMorador || !encomenda.codigoPrivado || encomenda.status!=='pendente')return;
+    return onSnapshot(doc(db,'codigosRetirada',inicial.id),snap=>setCodigoPrivado(String(snap.data()?.codigo||'')),()=>setCodigoPrivado(''));
+  },[ehMorador,encomenda.codigoPrivado,encomenda.status,inicial.id]);
   const [recebedorNome,setRecebedorNome]=useState('');
 
   useEffect(()=>{
@@ -66,7 +72,8 @@ export default function Detalhes({route,navigation}:any){
 
   const retiradaSolicitada=!!solicitacaoRetirada&&encomenda.status==='pendente';
   const retiradaConfirmada=encomenda.status==='retirada';
-  const temCodigo=String(encomenda.codigoRetirada||'').length===6;
+  const codigoExibido=encomenda.codigoPrivado?codigoPrivado:String(encomenda.codigoRetirada||'');
+  const temCodigo=ehPortaria?encomenda.codigoPrivado===true||String(encomenda.codigoRetirada||'').length===6:codigoExibido.length===6;
   const inicio=encomenda.recebidaEm?.toDate?.()?.getTime?.()||0;
   const fim=encomenda.retiradaEm?.toDate?.()?.getTime?.()||Date.now();
   const tempoAguardando=inicio?formatarDuracao(fim-inicio):'—';
@@ -138,7 +145,7 @@ export default function Detalhes({route,navigation}:any){
 
   async function copiarCodigo(){
     if(!temCodigo)return;
-    await Clipboard.setStringAsync(String(encomenda.codigoRetirada));
+    await Clipboard.setStringAsync(codigoExibido);
     Alert.alert('Código copiado','O código de retirada foi copiado.');
   }
 
@@ -166,7 +173,7 @@ export default function Detalhes({route,navigation}:any){
 
       {ehMorador&&temCodigo&&!retiradaConfirmada&&<TouchableOpacity style={styles.codeCard} onPress={copiarCodigo} accessibilityLabel="Copiar código de retirada">
         <View style={styles.codeIcon}><Ionicons name="keypad-outline" size={23} color={colors.accent}/></View>
-        <View style={{flex:1}}><Text style={styles.codeLabel}>CÓDIGO DE RETIRADA</Text><Text style={styles.pickupCode}>{encomenda.codigoRetirada}</Text><Text style={styles.codeHelp}>Mostre estes 6 dígitos à portaria no momento da entrega. Toque para copiar.</Text></View>
+        <View style={{flex:1}}><Text style={styles.codeLabel}>CÓDIGO DE RETIRADA</Text><Text style={styles.pickupCode}>{codigoExibido}</Text><Text style={styles.codeHelp}>Mostre estes 6 dígitos à portaria no momento da entrega. Toque para copiar.</Text></View>
       </TouchableOpacity>}
 
       {ehMorador&&!temCodigo&&!retiradaConfirmada&&<View style={styles.legacyCard}><Ionicons name="information-circle-outline" size={20} color={colors.info}/><Text style={styles.legacyText}>Esta encomenda foi cadastrada antes do código de retirada. A portaria poderá concluir a retirada pelo fluxo antigo.</Text></View>}

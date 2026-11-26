@@ -44,6 +44,7 @@ export type Encomenda = {
   retiradaPorNome?: string;
   retiradaRecebedorNome?: string;
   codigoRetirada?: string;
+  codigoPrivado?: boolean;
   codigoRetiradaConfirmado?: boolean;
   ocrScore?: number;
   origem?: 'ocr' | 'manual';

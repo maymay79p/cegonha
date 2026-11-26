@@ -8,10 +8,10 @@ import {
   serverTimestamp,
   setDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import * as Crypto from 'expo-crypto';
-import { app, auth, db } from '../firebase';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { auth, db } from '../firebase';
 import { Encomenda, HistoricoEvento, OCRMeta } from '../types';
 
 const LIMITE_DESCRICAO = 300;
@@ -113,7 +113,8 @@ export async function registrarChegada({ perfil, morador, descricao, ocrMeta, pr
   historico.push(evento('recebida', 'Recebida pela portaria', uidAtual, nomePorteiro));
   historico.push(evento('pendente', 'Aguardando retirada', uidAtual, nomePorteiro));
 
-  await setDoc(encomendaRef, {
+  const chegada = writeBatch(db);
+  chegada.set(encomendaRef, {
     moradorId: textoSeguro(morador.id),
     moradorNome: nomeMorador,
     bloco: textoSeguro(morador.bloco),
@@ -126,7 +127,7 @@ export async function registrarChegada({ perfil, morador, descricao, ocrMeta, pr
     porteiroNome: nomePorteiro,
     condominioId: condominioAtual,
     codigoReferencia: encomendaRef.id.slice(0, 8).toUpperCase(),
-    codigoRetirada,
+    codigoPrivado: true,
     codigoRetiradaConfirmado: false,
     previsaoId: textoSeguro(previsao?.id),
     recebidaEm: serverTimestamp(),
@@ -135,6 +136,9 @@ export async function registrarChegada({ perfil, morador, descricao, ocrMeta, pr
     historico,
     lembrete3dEnviado: false,
   });
+
+  chegada.set(doc(db,'codigosRetirada',encomendaRef.id), { codigo: codigoRetirada, moradorId: textoSeguro(morador.id), condominioId: condominioAtual });
+  await chegada.commit();
 
   const avisos: string[] = [];
   let notificacaoCriada = false;
@@ -240,12 +244,36 @@ export async function registrarRetirada(
   codigoRetiradaInformado = '',
   recebedorNome = '',
 ) {
-  if (perfil?.tipo !== 'porteiro' || !perfil.condominioId || encomenda.condominioId !== perfil.condominioId) {
+  const uid = auth.currentUser?.uid;
+  if (!uid || perfil?.tipo !== 'porteiro' || !perfil.condominioId || encomenda.condominioId !== perfil.condominioId) {
     throw new Error('Somente a portaria do condomínio pode confirmar a retirada.');
   }
-  const confirmar = httpsCallable<{encomendaId:string;codigo:string;recebedor:string},{ok:boolean}>(getFunctions(app),'confirmarRetiradaSegura');
-  const resultado = await confirmar({encomendaId:encomenda.id,codigo:codigoRetiradaInformado.replace(/\D/g,''),recebedor:recebedorNome.trim().slice(0,LIMITE_RECEBEDOR)});
-  return resultado.data.ok;
+  const codigo = codigoRetiradaInformado.trim();
+  if (!/^\d{6}$/.test(codigo)) throw new Error('Informe o código de seis dígitos.');
+  const ref = doc(db,'encomendas',encomenda.id);
+  const interacao = doc(db,'encomendas',encomenda.id,'interacoes','retirada');
+  const aviso = doc(db,'notificacoes','retirada_'+encomenda.id);
+  const auditoria = doc(db,'auditoria','retirada_'+encomenda.id);
+  const recebedor = recebedorNome.trim().slice(0,LIMITE_RECEBEDOR);
+  try {
+    return await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists())throw new Error('Encomenda não encontrada.');
+      const atual=snap.data();
+      if(atual.condominioId!==perfil.condominioId)throw new Error('Encomenda de outro condomínio.');
+      if(atual.status!=='pendente')return false;
+      const pedido=await tx.get(interacao);
+      const nome=textoSeguro(perfil.nome);
+      tx.update(ref,{status:'retirada',retiradaEm:serverTimestamp(),retiradaPorId:uid,retiradaPorNome:nome,retiradaRecebedorNome:recebedor,codigoRetiradaConfirmado:true,codigoValidacao:codigo,historico:arrayUnion(evento('retirada','Retirada registrada',uid,nome,recebedor?'Entregue a: '+recebedor:undefined))});
+      if(pedido.exists()&&pedido.data().status==='pendente')tx.update(interacao,{status:'confirmada',confirmadaEm:serverTimestamp(),confirmadaPorId:uid,confirmadaPorNome:nome});
+      tx.set(aviso,{destinatarioTipo:'morador',moradorId:atual.moradorId,condominioId:atual.condominioId,encomendaId:encomenda.id,referenciaId:encomenda.id,mensagem:'A retirada da sua encomenda foi registrada pela portaria'+(recebedor?' para '+recebedor:'')+'.',tipo:'retirada',lida:false,criadaEm:serverTimestamp()});
+      tx.set(auditoria,{encomendaId:encomenda.id,condominioId:atual.condominioId,moradorId:atual.moradorId,alvoNome:atual.moradorNome,atorId:uid,atorNome:nome,acao:'retirada_registrada',detalhe:'Retirada confirmada pela portaria',codigoRetiradaConfirmado:true,criadoEm:serverTimestamp()});
+      return true;
+    });
+  }catch(e:any){
+    if(String(e?.code||'').includes('permission-denied'))throw new Error('Código incorreto ou permissão insuficiente. Confira o código com o morador.');
+    throw e;
+  }
 }
 
 export async function enviarLembreteAtrasado(encomenda: Encomenda, perfil: any) {

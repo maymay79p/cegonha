@@ -302,7 +302,7 @@ try {
     porteiroNome: 'Portaria Teste',
     condominioId: CONDOMINIO_ID,
     codigoReferencia: 'TESTE001',
-    codigoRetirada,
+    codigoPrivado: true,
     codigoRetiradaConfirmado: false,
     origem: 'ocr',
     recebidaEm: serverTimestamp(),
@@ -311,6 +311,8 @@ try {
     historico: [],
     lembrete3dEnviado: false,
   });
+  const codigoRef=doc(db,'codigosRetirada',encomendaRef.id);
+  chegada.set(codigoRef,{codigo:codigoRetirada,moradorId:moradorUid,condominioId:CONDOMINIO_ID});
   chegada.set(chegadaAvisoRef, {
     destinatarioTipo: 'morador',
     moradorId: moradorUid,
@@ -333,6 +335,7 @@ try {
     criadoEm: serverTimestamp(),
   });
   await chegada.commit();
+  await assert.rejects(getDoc(codigoRef),e=>String(e?.code||'').includes('permission-denied'),'Portaria não pode ler código privado.');
 
   await assert.rejects(
     updateDoc(encomendaRef, { codigoRetirada: '000000' }),
@@ -372,7 +375,8 @@ try {
   await entrar(MORADOR_EMAIL);
   const recebida = await getDoc(encomendaRef);
   assert.equal(recebida.exists(), true, 'Morador deve conseguir ler a própria encomenda.');
-  assert.equal(recebida.data()?.codigoRetirada, codigoRetirada, 'Morador deve receber o código de retirada de 6 dígitos.');
+  assert.equal(recebida.data()?.codigoRetirada, undefined);
+  assert.equal((await getDoc(codigoRef)).data()?.codigo,codigoRetirada,'Morador lê seu código privado.');
   assert.equal(recebida.data()?.status, 'pendente');
   const avisosMorador = await getDocs(query(collection(db, 'notificacoes'), where('moradorId', '==', moradorUid)));
   assert.equal(avisosMorador.docs.some(d => d.data().tipo === 'chegada' && d.data().encomendaId === encomendaRef.id), true, 'Chegada deve gerar aviso para o Morador.');
@@ -410,13 +414,15 @@ try {
   assert.equal(codigoRetirada, '482731', 'O fluxo de confirmação deve trabalhar com o mesmo código exibido ao morador.');
 
   await assert.rejects(updateDoc(encomendaRef,{status:'retirada',codigoRetiradaConfirmado:true,retiradaPorId:portariaUid,retiradaPorNome:'Portaria Teste'}),e=>String(e?.code||'').includes('permission-denied'),'O cliente não pode confirmar retirada diretamente.');
-  const token = await auth.currentUser.getIdToken(true);
-  const confirmar = async codigo => fetch('http://127.0.0.1:5001/'+PROJECT_ID+'/us-central1/confirmarRetiradaSegura',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({data:{encomendaId:encomendaRef.id,codigo,recebedor:'Morador Teste'}})});
-  const incorreto = await confirmar('000000');
-  assert.equal(incorreto.ok,false,'Código incorreto não confirma retirada.');
-  const certo = await confirmar(codigoRetirada);
-  assert.equal(certo.ok,true,await certo.clone().text());
-  assert.equal((await certo.json()).result.ok,true);
+  const confirmar = async codigo=>{
+    const batch=writeBatch(db);
+    batch.update(encomendaRef,{status:'retirada',retiradaEm:serverTimestamp(),retiradaPorId:portariaUid,retiradaPorNome:'Portaria Teste',retiradaRecebedorNome:'Morador Teste',codigoRetiradaConfirmado:true,codigoValidacao:codigo});
+    batch.update(interacaoRetiradaRef,{status:'confirmada',confirmadaEm:serverTimestamp(),confirmadaPorId:portariaUid,confirmadaPorNome:'Portaria Teste'});
+    batch.set(doc(db,'notificacoes','retirada_'+encomendaRef.id),{destinatarioTipo:'morador',moradorId:moradorUid,condominioId:CONDOMINIO_ID,encomendaId:encomendaRef.id,referenciaId:encomendaRef.id,mensagem:'Retirada confirmada.',tipo:'retirada',lida:false,criadaEm:serverTimestamp()});
+    await batch.commit();
+  };
+  await assert.rejects(confirmar('000000'),e=>String(e?.code||'').includes('permission-denied'),'Código incorreto não confirma retirada.');
+  await confirmar(codigoRetirada);
 
   await entrar(MORADOR_EMAIL);
   const retiradaFinal = await getDoc(encomendaRef);
