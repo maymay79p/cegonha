@@ -45,7 +45,7 @@ export default function Privacidade({ navigation }: any) {
       setProcessando(true);
       await sendEmailVerification(user);
       Alert.alert('Verificação enviada',`Enviamos um novo e-mail de verificação para ${user.email||'seu endereço'}.`);
-    }catch(e:any){Alert.alert('Verificação de e-mail',e?.message||'Não foi possível reenviar a verificação agora.');}
+    }catch(e:any){Alert.alert('Verificação de e-mail','Não foi possível reenviar a verificação agora.');}
     finally{setProcessando(false);}
   }
 
@@ -55,13 +55,13 @@ export default function Privacidade({ navigation }: any) {
       setProcessando(true);
       await reload(user);
       setEmailVerificado(user.emailVerified);
-      Alert.alert('Status atualizado',user.emailVerified?'Seu e-mail está verificado.':'O e-mail ainda aparece como não verificado. Abra o link enviado para sua caixa de entrada.');
-    }catch(e:any){Alert.alert('Conta',e?.message||'Não foi possível atualizar o status.');}
+      Alert.alert('Verificação de e-mail',user.emailVerified?'Seu e-mail está verificado.':'O e-mail ainda aparece como não verificado. Abra o link enviado para sua caixa de entrada.');
+    }catch(e:any){Alert.alert('Conta','Não foi possível atualizar o status.');}
     finally{setProcessando(false);}
   }
 
   function abrirSenha(){
-    if(!usaSenha)return Alert.alert('Alterar senha','Esta conta usa um provedor externo de login. A senha deve ser gerenciada pelo provedor correspondente.');
+    if(!usaSenha)return Alert.alert('Alterar senha','Você entra com uma conta de outro serviço, como o Google. Para alterar sua senha, acesse as configurações dessa conta.');
     setSenhaAtual('');setNovaSenha('');setConfirmarSenha('');setModalSenha(true);
   }
 
@@ -80,7 +80,7 @@ export default function Privacidade({ navigation }: any) {
       Alert.alert('Senha alterada','Sua nova senha já está valendo para os próximos acessos.');
     }catch(e:any){
       const codigo=String(e?.code||'');
-      Alert.alert('Não foi possível alterar',codigo.includes('invalid-credential')||codigo.includes('wrong-password')?'A senha atual informada está incorreta.':e?.message||'Tente novamente.');
+      Alert.alert('Não foi possível alterar',codigo.includes('invalid-credential')||codigo.includes('wrong-password')?'A senha atual informada está incorreta.':'Tente novamente.');
     }finally{setProcessando(false);}
   }
 
@@ -102,10 +102,10 @@ export default function Privacidade({ navigation }: any) {
       }
       await excluirMinhaConta();
       setModalExcluir(false);
-      Alert.alert('Solicitação registrada','O responsável pelo projeto deverá processar a exclusão. Sua conta ainda não foi apagada.');
+      Alert.alert('Solicitação registrada','Seu pedido será atendido pelo responsável pelo Cegonha. Sua conta ainda não foi apagada.');
     }catch(e:any){
       const codigo=String(e?.code||'');
-      const mensagem=codigo.includes('invalid-credential')||codigo.includes('wrong-password')?'A senha atual informada está incorreta.':e?.message||'Não foi possível excluir sua conta.';
+      const mensagem=codigo.includes('invalid-credential')||codigo.includes('wrong-password')?'A senha atual informada está incorreta.':'Não foi possível excluir sua conta.';
       Alert.alert('Não foi possível excluir',mensagem);
     }finally{setProcessando(false);}
   }
@@ -115,26 +115,26 @@ export default function Privacidade({ navigation }: any) {
       <TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text} /></TouchableOpacity>
       <Text style={styles.eyebrow}>PRIVACIDADE E SEGURANÇA</Text>
       <Text style={styles.title}>Sua conta e seus dados</Text>
-      <Text style={styles.intro}>Controle a segurança do acesso e consulte como o Cegonha usa os dados necessários para operar no condomínio.</Text>
+      <Text style={styles.intro}>Cuide da sua conta e saiba como o Cegonha utiliza suas informações.</Text>
 
       {!!user&&<View style={styles.securityCard}>
         <View style={styles.securityTop}><View style={styles.securityIcon}><Ionicons name="shield-checkmark-outline" size={23} color={destaque}/></View><View style={{flex:1}}><Text style={styles.securityTitle}>Segurança da conta</Text><Text style={styles.securityEmail}>{user.email||'E-mail não informado'}</Text></View></View>
         <View style={styles.verifiedRow}><Ionicons name={emailVerificado?'checkmark-circle':'alert-circle-outline'} size={19} color={emailVerificado?colors.success:colors.warning}/><Text style={[styles.verifiedText,{color:emailVerificado?colors.success:colors.warning}]}>{emailVerificado?'E-mail verificado':'E-mail ainda não verificado'}</Text></View>
-        {!emailVerificado&&<View style={styles.securityActions}><TouchableOpacity style={styles.secondaryButton} onPress={reenviarVerificacao} disabled={processando}><Text style={styles.secondaryText}>Reenviar verificação</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={atualizarVerificacao} disabled={processando}><Text style={styles.secondaryText}>Atualizar status</Text></TouchableOpacity></View>}
-        <TouchableOpacity style={styles.primaryButton} onPress={abrirSenha} disabled={processando}><Ionicons name="key-outline" size={18} color={corSobreFundo(destaque)}/><Text style={styles.primaryText}>{usaSenha?'Alterar senha':'Gerenciar acesso externo'}</Text></TouchableOpacity>
+        {!emailVerificado&&<View style={styles.securityActions}><TouchableOpacity style={styles.secondaryButton} onPress={reenviarVerificacao} disabled={processando}><Text style={styles.secondaryText}>Reenviar verificação</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={atualizarVerificacao} disabled={processando}><Text style={styles.secondaryText}>Conferir e-mail</Text></TouchableOpacity></View>}
+        <TouchableOpacity style={styles.primaryButton} onPress={abrirSenha} disabled={processando}><Ionicons name="key-outline" size={18} color={corSobreFundo(destaque)}/><Text style={styles.primaryText}>{usaSenha?'Alterar senha':'Gerenciar acesso à conta'}</Text></TouchableOpacity>
       </View>}
 
-      <Bloco icon="person-outline" title="Dados do perfil" colors={colors} styles={styles} iconColor={destaque}>Nome, e-mail, CPF, bloco, apartamento, telefone, endereço de entrega, tipo de acesso e vínculo com o condomínio. O endereço completo é acessível apenas ao titular e à portaria do mesmo condomínio para identificar encomendas.</Bloco>
-      <Bloco icon="cube-outline" title="Dados das encomendas" colors={colors} styles={styles} iconColor={destaque}>Destinatário, status, datas, responsável pelo registro, histórico, descrição, código de retirada e, quando houver OCR, somente a pontuação de correspondência e os principais dados extraídos. A foto da etiqueta não é anexada à encomenda.</Bloco>
-      <Bloco icon="scan-outline" title="OCR externo" colors={colors} styles={styles} iconColor={destaque}>Para reconhecer uma etiqueta, o Cegonha envia temporariamente uma versão comprimida da imagem ao OCR.Space por HTTPS. O Cegonha não salva essa foto nem o texto bruto no Firestore. Depois da confirmação, ficam somente os campos reconhecidos e métricas necessárias para avaliar o OCR.</Bloco>
-      <Bloco icon="trash-outline" title="Descarte da leitura" colors={colors} styles={styles} iconColor={destaque}>Após o reconhecimento, a Portaria pode remover apenas a foto da tela e manter os dados reconhecidos, ou descartar a leitura inteira antes de registrar a encomenda.</Bloco>
-      <Bloco icon="chatbubbles-outline" title="Mural do condomínio" colors={colors} styles={styles} iconColor={destaque}>Publicações, denúncias e moderação ficam vinculadas ao condomínio. Usuários banidos continuam podendo ler o mural, mas não publicar.</Bloco>
-      <Bloco icon="shield-checkmark-outline" title="Separação por condomínio" colors={colors} styles={styles} iconColor={destaque}>As regras do Firestore limitam leituras e alterações conforme o usuário, o perfil e o condomínio vinculado.</Bloco>
-      <Bloco icon="analytics-outline" title="Avaliação acadêmica" colors={colors} styles={styles} iconColor={destaque}>As leituras confirmadas geram métricas de tempo, condições da imagem e acerto do primeiro candidato para avaliação do OCR no TCC, sem armazenar a foto ou o texto bruto.</Bloco>
+      <Bloco icon="person-outline" title="Dados do perfil" colors={colors} styles={styles} iconColor={destaque}>Guardamos seu nome, e-mail, CPF, telefone, endereço, bloco, apartamento e informações do condomínio. Seu CPF não aparece para outros usuários. O endereço completo pode ser consultado por você e pela portaria do seu condomínio para identificar entregas.</Bloco>
+      <Bloco icon="cube-outline" title="Dados das encomendas" colors={colors} styles={styles} iconColor={destaque}>Guardamos as informações da encomenda, como descrição, destinatário, datas, código de retirada e quem registrou a entrega. Quando uma etiqueta é lida, guardamos também as informações necessárias sobre a leitura. A foto não fica salva no Cegonha.</Bloco>
+      <Bloco icon="scan-outline" title="Leitura de etiquetas" colors={colors} styles={styles} iconColor={destaque}>A foto da etiqueta é enviada por uma conexão segura ao OCR.Space, serviço que identifica as informações da imagem. O Cegonha não guarda a foto nem o texto completo da etiqueta. Após a confirmação, são mantidos apenas os dados necessários sobre a leitura.</Bloco>
+      <Bloco icon="trash-outline" title="Remover uma foto" colors={colors} styles={styles} iconColor={destaque}>Antes de registrar a encomenda, a portaria pode remover a foto da tela e manter os dados encontrados ou cancelar toda a leitura.</Bloco>
+      <Bloco icon="chatbubbles-outline" title="Mural do condomínio" colors={colors} styles={styles} iconColor={destaque}>As mensagens e denúncias ficam no seu condomínio. As denúncias não mostram quem denunciou aos demais usuários. Pessoas impedidas de publicar ainda podem ler as mensagens.</Bloco>
+      <Bloco icon="shield-checkmark-outline" title="Separação por condomínio" colors={colors} styles={styles} iconColor={destaque}>Cada pessoa só pode consultar e alterar informações permitidas para seu tipo de conta e seu condomínio.</Bloco>
+      <Bloco icon="analytics-outline" title="Melhoria da leitura" colors={colors} styles={styles} iconColor={destaque}>Para avaliar o Cegonha no trabalho de conclusão de curso, guardamos o tempo de leitura, as condições da imagem e se a primeira sugestão de morador estava correta. Não guardamos a foto nem o texto completo da etiqueta.</Bloco>
 
       {!!user&&<View style={styles.dangerCard}>
         <View style={styles.row}><Ionicons name="warning-outline" size={20} color={colors.danger}/><Text style={styles.dangerTitle}>Excluir conta e dados pessoais</Text></View>
-        <Text style={styles.body}>No plano gratuito, a exclusão é solicitada pelo aplicativo e realizada manualmente pelo responsável pelo projeto. A conta permanece ativa até o processamento.</Text>
+        <Text style={styles.body}>Você pode pedir a exclusão da sua conta e dos seus dados. O responsável pelo Cegonha precisa atender ao pedido. Até lá, sua conta continua ativa.</Text>
         <TouchableOpacity style={styles.dangerButton} onPress={abrirExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.dangerButtonText}>Solicitar exclusão</Text></TouchableOpacity>
       </View>}
     </ScrollView>
@@ -151,7 +151,7 @@ export default function Privacidade({ navigation }: any) {
 
     <Modal visible={modalExcluir} transparent animationType={movimentoReduzido?'none':'fade'} onRequestClose={()=>!processando&&setModalExcluir(false)}>
       <View style={styles.modalBackdrop}><ScrollView style={styles.modalCard} contentContainerStyle={{padding:18}} keyboardShouldPersistTaps="handled">
-        <View style={styles.modalTop}><View style={{flex:1}}><Text style={[styles.modalTitle,{color:colors.danger}]}>Excluir conta</Text><Text style={styles.modalHelp}>Digite EXCLUIR para registrar o pedido. A exclusão será processada manualmente. {usaSenha?'Também informe sua senha atual.':'Se o login estiver antigo, será necessário sair e entrar novamente antes de confirmar.'}</Text></View><TouchableOpacity onPress={()=>setModalExcluir(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
+        <View style={styles.modalTop}><View style={{flex:1}}><Text style={[styles.modalTitle,{color:colors.danger}]}>Excluir conta</Text><Text style={styles.modalHelp}>Digite EXCLUIR para enviar o pedido. Sua conta será excluída quando o responsável atender à solicitação. {usaSenha?'Também informe sua senha atual.':'Se necessário, saia e entre novamente na conta antes de confirmar.'}</Text></View><TouchableOpacity onPress={()=>setModalExcluir(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         <TextInput style={styles.input} placeholder="Digite EXCLUIR" autoCapitalize="characters" value={confirmacaoExcluir} onChangeText={setConfirmacaoExcluir}/>
         {usaSenha&&<TextInput style={styles.input} placeholder="Senha atual" secureTextEntry value={senhaExcluir} onChangeText={setSenhaExcluir}/>}        
         <TouchableOpacity style={[styles.deleteConfirmButton,processando&&{opacity:.55}]} onPress={confirmarExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={corSobreFundo(colors.danger)}/><Text style={[styles.primaryText,{color:corSobreFundo(colors.danger)}]}>{processando?'Enviando...':'Enviar solicitação'}</Text></TouchableOpacity>
@@ -161,5 +161,5 @@ export default function Privacidade({ navigation }: any) {
 }
 
 function makeStyles(colors:ThemeColors,ehPortaria:boolean){const destaque=ehPortaria?colors.porter:colors.accent;const soft=ehPortaria?colors.porterSoft:colors.accentSoft;return StyleSheet.create({
-  safe:{flex:1,backgroundColor:colors.background},container:{padding:22,paddingBottom:42,backgroundColor:colors.background},back:{width:42,height:42,borderRadius:21,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:20,borderWidth:1,borderColor:colors.border},eyebrow:{fontSize:13,fontWeight:'700',letterSpacing:2,color:destaque},title:{fontSize:36,fontWeight:'700',lineHeight:39,marginTop:6,color:colors.text},intro:{fontSize:17,lineHeight:24,color:colors.muted,marginTop:10,marginBottom:18},securityCard:{backgroundColor:soft,borderWidth:1,borderColor:colors.border,borderRadius:radius.large,padding:17,marginBottom:12},securityTop:{flexDirection:'row',alignItems:'center',gap:10},securityIcon:{width:42,height:42,borderRadius:21,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'},securityTitle:{fontSize:20,fontWeight:'700'},securityEmail:{fontSize:13,color:colors.muted,marginTop:1},verifiedRow:{flexDirection:'row',alignItems:'center',gap:7,marginTop:13},verifiedText:{fontSize:14,fontWeight:'700'},securityActions:{flexDirection:'row',gap:7,marginTop:11},secondaryButton:{flex:1,minHeight:42,borderRadius:radius.pill,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,alignItems:'center',justifyContent:'center',paddingHorizontal:8},secondaryText:{fontSize:12,fontWeight:'700',color:destaque},primaryButton:{minHeight:48,borderRadius:radius.pill,backgroundColor:destaque,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:12,paddingHorizontal:15},primaryText:{color:corSobreFundo(destaque),fontSize:15,fontWeight:'700'},card:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.medium,padding:17,marginBottom:11},row:{flexDirection:'row',alignItems:'center',gap:9,marginBottom:7},cardTitle:{fontSize:19,fontWeight:'700'},body:{fontSize:16,lineHeight:22,color:colors.muted},dangerCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:`${colors.danger}55`,borderRadius:radius.medium,padding:17,marginTop:6},dangerTitle:{fontSize:19,fontWeight:'700',color:colors.danger},dangerButton:{minHeight:46,borderRadius:radius.pill,borderWidth:1,borderColor:colors.danger,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:14},dangerButtonText:{fontSize:15,fontWeight:'700',color:colors.danger},modalBackdrop:{flex:1,backgroundColor:'rgba(0,0,0,0.45)',alignItems:'center',justifyContent:'center',padding:20},modalCard:{flexGrow:0,width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:colors.surface,borderRadius:radius.large,borderWidth:1,borderColor:colors.border},modalTop:{flexDirection:'row',gap:10,marginBottom:13},modalTitle:{fontSize:24,fontWeight:'700'},modalHelp:{fontSize:14,lineHeight:19,color:colors.muted,marginTop:3},input:{height:50,borderRadius:radius.medium,backgroundColor:colors.surfaceSoft,paddingHorizontal:13,marginBottom:9},deleteConfirmButton:{minHeight:48,borderRadius:radius.pill,backgroundColor:colors.danger,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:6,paddingHorizontal:15}
+  safe:{flex:1,backgroundColor:colors.background},container:{padding:22,paddingBottom:42,backgroundColor:colors.background},back:{width:42,height:42,borderRadius:21,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:20,borderWidth:1,borderColor:colors.border},eyebrow:{fontSize:13,fontWeight:'700',letterSpacing:2,color:destaque},title:{fontSize:36,fontWeight:'700',lineHeight:39,marginTop:6,color:colors.text},intro:{fontSize:15,lineHeight:21,color:colors.muted,marginTop:10,marginBottom:18,textAlign:'justify'},securityCard:{backgroundColor:soft,borderWidth:1,borderColor:colors.border,borderRadius:radius.large,padding:17,marginBottom:12},securityTop:{flexDirection:'row',alignItems:'center',gap:10},securityIcon:{width:42,height:42,borderRadius:21,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'},securityTitle:{fontSize:20,fontWeight:'700'},securityEmail:{fontSize:13,color:colors.muted,marginTop:1},verifiedRow:{flexDirection:'row',alignItems:'center',gap:7,marginTop:13},verifiedText:{fontSize:14,fontWeight:'700'},securityActions:{flexDirection:'row',gap:7,marginTop:11},secondaryButton:{flex:1,minHeight:42,borderRadius:radius.pill,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,alignItems:'center',justifyContent:'center',paddingHorizontal:8},secondaryText:{fontSize:12,fontWeight:'700',color:destaque},primaryButton:{minHeight:48,borderRadius:radius.pill,backgroundColor:destaque,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:12,paddingHorizontal:15},primaryText:{color:corSobreFundo(destaque),fontSize:15,fontWeight:'700'},card:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.medium,padding:17,marginBottom:11},row:{flexDirection:'row',alignItems:'center',gap:9,marginBottom:7},cardTitle:{fontSize:19,fontWeight:'700'},body:{fontSize:15,lineHeight:21,color:colors.muted,textAlign:'justify'},dangerCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:`${colors.danger}55`,borderRadius:radius.medium,padding:17,marginTop:6},dangerTitle:{fontSize:19,fontWeight:'700',color:colors.danger},dangerButton:{minHeight:46,borderRadius:radius.pill,borderWidth:1,borderColor:colors.danger,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:14},dangerButtonText:{fontSize:15,fontWeight:'700',color:colors.danger},modalBackdrop:{flex:1,backgroundColor:'rgba(0,0,0,0.45)',alignItems:'center',justifyContent:'center',padding:20},modalCard:{flexGrow:0,width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:colors.surface,borderRadius:radius.large,borderWidth:1,borderColor:colors.border},modalTop:{flexDirection:'row',gap:10,marginBottom:13},modalTitle:{fontSize:24,fontWeight:'700'},modalHelp:{fontSize:15,lineHeight:21,color:colors.muted,marginTop:3,textAlign:'justify'},input:{height:50,borderRadius:radius.medium,backgroundColor:colors.surfaceSoft,paddingHorizontal:13,marginBottom:9},deleteConfirmButton:{minHeight:48,borderRadius:radius.pill,backgroundColor:colors.danger,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:6,paddingHorizontal:15}
 });}

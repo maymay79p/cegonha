@@ -47,12 +47,12 @@ export default function Acessibilidade({ navigation }: any) {
         <TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
           <Ionicons name="arrow-back" size={22} color={colors.text}/>
         </TouchableOpacity>
-        <View style={{flex:1}}><Text style={styles.eyebrow}>ACESSIBILIDADE</Text><Text style={styles.title}>Conforto e inclusão</Text><Text style={styles.subtitle}>Ajustes ficam salvos somente neste dispositivo e podem ser alterados a qualquer momento.</Text></View>
+        <View style={{flex:1}}><Text style={styles.eyebrow}>ACESSIBILIDADE</Text><Text style={styles.title}>Conforto e inclusão</Text><Text style={styles.subtitle}>Suas escolhas ficam salvas neste celular. Você pode alterá-las quando quiser.</Text></View>
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHeader}><Ionicons name="text-outline" size={21} color={colors.accent}/><Text style={styles.cardTitle}>Tamanho do texto</Text></View>
-        <Text style={styles.cardHelp}>O tamanho escolhido é aplicado aos textos e campos do Cegonha, além do ajuste de fonte configurado no próprio celular.</Text>
+        <Text style={styles.cardHelp}>Escolha um tamanho de letra confortável para ler os textos e preencher os campos.</Text>
         <View style={styles.segmentRow}>{tamanhos.map(item => {
           const active = a11y.fontScale === item.value;
           return <TouchableOpacity
@@ -70,20 +70,14 @@ export default function Acessibilidade({ navigation }: any) {
       <View style={styles.card}>
         <View style={styles.cardHeader}><Ionicons name="eye-outline" size={21} color={colors.accent}/><Text style={styles.cardTitle}>Acessibilidade visual</Text></View>
         {toggle('contrast-outline','Alto contraste','Aumenta a diferença entre fundo, texto, bordas e cores de estado.',a11y.highContrast,a11y.setHighContrast)}
-        {toggle('text-outline','Texto mais forte','Usa pesos tipográficos mais fortes para melhorar a legibilidade.',a11y.boldText,a11y.setBoldText)}
-        {toggle('volume-high-outline','Avisos para leitor de tela','Anuncia confirmações, erros e avisos importantes com os recursos de acessibilidade do sistema.',a11y.spokenFeedback,a11y.setSpokenFeedback)}
-      </View>
-
-      <View style={styles.card}>
-        <View style={styles.cardHeader}><Ionicons name="ear-outline" size={21} color={colors.accent}/><Text style={styles.cardTitle}>Acessibilidade auditiva</Text></View>
-        <Text style={styles.cardHelp}>O Cegonha não depende de sons para comunicar estados importantes. As mensagens relevantes também aparecem visualmente.</Text>
-        {toggle('phone-portrait-outline','Feedback por vibração','Usa vibrações curtas como apoio em confirmações, avisos e erros.',a11y.vibrationFeedback,a11y.setVibrationFeedback)}
-        {toggle('notifications-outline','Feedback visual reforçado','Mantém avisos visuais por mais tempo e com bordas mais destacadas.',a11y.enhancedVisualFeedback,a11y.setEnhancedVisualFeedback)}
+        {toggle('text-outline','Texto mais forte','Deixa as letras mais grossas e fáceis de ler.',a11y.boldText,a11y.setBoldText)}
+        {toggle('notifications-outline','Avisos mais destacados','Mostra os avisos por mais tempo e com bordas mais visíveis.',a11y.enhancedVisualFeedback,a11y.setEnhancedVisualFeedback)}
+        {toggle('volume-high-outline','Avisos para leitor de tela','Lê avisos em voz alta quando o leitor de tela do celular está ativo.',a11y.spokenFeedback,a11y.setSpokenFeedback)}
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHeader}><Ionicons name="accessibility-outline" size={21} color={colors.accent}/><Text style={styles.cardTitle}>Movimento e interação</Text></View>
-        {toggle('remove-outline','Reduzir animações','Evita animações desnecessárias nos avisos e transições controladas pelo Cegonha.',a11y.reduceMotion,a11y.setReduceMotion)}
+        {toggle('remove-outline','Reduzir animações','Reduz os movimentos ao abrir telas e avisos.',a11y.reduceMotion,a11y.setReduceMotion)}
         {a11y.movimentoSistema&&<Text style={styles.cardHelp}>O sistema do celular já está reduzindo animações.</Text>}
         <View style={styles.note}><Ionicons name="information-circle-outline" size={18} color={colors.info}/><Text style={styles.noteText}>Botões importantes continuam acompanhados de texto e ícones, evitando depender apenas de cor para indicar uma ação.</Text></View>
       </View>
