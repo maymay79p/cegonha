@@ -1,3 +1,4 @@
+import { corSobreFundo } from '../utils/acessibilidade';
 import React, { useMemo, useState } from 'react';
 import { Alert, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,10 +35,10 @@ export default function RecuperaSenha({ navigation }: any){
     <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={20} color={colors.text} /></TouchableOpacity>
     <Text style={styles.eyebrow}>ACESSO</Text><Text style={styles.title}>Recuperar senha</Text><Text style={styles.subtitle}>Informe seu e-mail e enviaremos o link de recuperação.</Text>
     <TextInput style={styles.input} placeholder="E-mail" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" value={email} onChangeText={setEmail} returnKeyType="done" onSubmitEditing={enviar}/>
-    <TouchableOpacity style={[styles.button,loading&&styles.disabled]} onPress={enviar} disabled={loading}><Text style={styles.buttonText}>{loading?'Enviando...':'Enviar link'}</Text><Ionicons name="arrow-forward" size={18} color="#fff"/></TouchableOpacity>
+    <TouchableOpacity style={[styles.button,loading&&styles.disabled]} onPress={enviar} disabled={loading}><Text style={styles.buttonText}>{loading?'Enviando...':'Enviar link'}</Text><Ionicons name="arrow-forward" size={18} color={corSobreFundo(colors.accent)}/></TouchableOpacity>
   </KeyboardScreen>;
 }
 
 function makeStyles(colors:ThemeColors){return StyleSheet.create({
-  container:{paddingHorizontal:24,paddingTop:48,paddingBottom:90,backgroundColor:colors.background},backButton:{width:42,height:42,borderRadius:21,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:colors.border,marginBottom:24},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:2,color:colors.accent},title:{fontSize:38,fontWeight:'700',color:colors.text,marginTop:4},subtitle:{fontSize:17,color:colors.muted,marginTop:4,marginBottom:18,lineHeight:22},input:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.large,paddingHorizontal:16,paddingVertical:14,...shadow},button:{backgroundColor:colors.accent,padding:14,borderRadius:radius.pill,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8,marginTop:12},buttonText:{color:'#fff',fontSize:17,fontWeight:'700'},disabled:{opacity:0.55}
+  container:{paddingHorizontal:24,paddingTop:48,paddingBottom:90,backgroundColor:colors.background},backButton:{width:42,height:42,borderRadius:21,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:colors.border,marginBottom:24},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:2,color:colors.accent},title:{fontSize:38,fontWeight:'700',color:colors.text,marginTop:4},subtitle:{fontSize:17,color:colors.muted,marginTop:4,marginBottom:18,lineHeight:22},input:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.large,paddingHorizontal:16,paddingVertical:14,...shadow},button:{backgroundColor:colors.accent,padding:14,borderRadius:radius.pill,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8,marginTop:12},buttonText:{color:corSobreFundo(colors.accent),fontSize:17,fontWeight:'700'},disabled:{opacity:0.55}
 });}
