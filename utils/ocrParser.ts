@@ -4,6 +4,7 @@ export type DadosEtiquetaOCR = {
   cep?: string | null;
   rua?: string | null;
   numero?: string | null;
+  bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
   bloco: string | null;
@@ -84,12 +85,6 @@ export function somenteDigitosOCR(valor = '') {
 
 function canon(valor = '') {
   return semAcento(valor).toLowerCase().replace(/\s+/g, ' ').trim();
-}
-
-function formatarCpf(valor = '') {
-  const d = somenteDigitosOCR(valor).slice(0, 11);
-  if (d.length !== 11) return d;
-  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
 }
 
 function limparInicioValor(valor = '') {
@@ -200,34 +195,6 @@ function normalizarNumeroOCR(valor = '') {
     .replace(/[Il|]/g, '1');
 }
 
-function cpfDeTrecho(valor = '') {
-  const corrigido = normalizarNumeroOCR(valor);
-  const grupos = corrigido.match(/[0-9.\-\s]{11,22}/g) || [];
-  for (const grupo of grupos) {
-    const digitos = somenteDigitosOCR(grupo);
-    if (digitos.length === 11) return formatarCpf(digitos);
-  }
-  const digitos = somenteDigitosOCR(corrigido);
-  return digitos.length === 11 ? formatarCpf(digitos) : null;
-}
-
-function extrairCpf(linhas: string[], texto: string) {
-  for (let i = 0; i < linhas.length; i += 1) {
-    const achou = detectarRotulo(linhas[i], ALIASES_CPF);
-    if (!achou.encontrou) continue;
-    const inline = cpfDeTrecho(achou.valor);
-    if (inline) return inline;
-    const seguinte = valorNasProximasLinhas(linhas, i, ALIASES_CPF, cpfDeTrecho);
-    if (seguinte) return seguinte;
-  }
-
-  const padrao = texto.match(/\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b/);
-  if (padrao) return formatarCpf(padrao[0]);
-
-  const tolerante = normalizarNumeroOCR(texto).match(/\b[0-9]{3}[.\s]?[0-9]{3}[.\s]?[0-9]{3}[-\s]?[0-9]{2}\b/);
-  return tolerante ? formatarCpf(tolerante[0]) : null;
-}
-
 function blocoDeTrecho(valor = '') {
   const limpo = limparInicioValor(valor).toUpperCase();
   const match = limpo.match(/\b([A-Z0-9]{1,5})\b/);
@@ -302,11 +269,12 @@ export function extrairDadosEtiqueta(texto: string): DadosEtiquetaOCR {
   const numeroMatch = limpo.match(/(?:,\s*|\bn[º°o.]?\s*|\s)(\d{1,6})(?=\s*(?:[,;\-]|$|bloco|apto|apartamento))/i);
   const rua = (numeroMatch ? limpo.slice(0,numeroMatch.index).replace(/[,;\s]+$/,'') : limpo.split(/[,;]/)[0]).trim() || null;
   const numero = numeroMatch?.[1] || destino.match(/\b(?:n[uú]mero|n[º°])\s*[:.]?\s*(\d{1,6})/i)?.[1] || null;
+  const bairro = destino.match(/(?:^|\n|[,;])\s*bairro\s*[:\-]?\s*([^\n,;]+)/i)?.[1]?.trim() || null;
   const uf = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO';
   const local = linhas.map(l=>l.match(new RegExp('^(?:cidade\\s*[:\\-]?\\s*)?([A-Za-zÀ-ÿ ]{3,60})\\s*[-/,]\\s*('+uf+')\\b','i'))).find(Boolean);
   const cidade = local?.[1]?.trim() || destino.match(/(?:^|\n)cidade\s*[:\-]?\s*([^\n,;]+)/i)?.[1]?.trim() || null;
   const estado = local?.[2]?.toUpperCase() || destino.match(new RegExp('(?:estado|UF)\\s*[:\\-]?\\s*('+uf+')\\b','i'))?.[1]?.toUpperCase() || null;
-  return { nome, cpf: null, bloco, apartamento, cep, rua, numero, cidade, estado };
+  return { nome, cpf: null, bloco, apartamento, cep, rua, numero, bairro, cidade, estado };
 }
 
 function levenshtein(a: string, b: string) {
@@ -360,6 +328,14 @@ export function calcularCompatibilidadeOCR(dados: DadosEtiquetaOCR, morador: any
   if (dados.nome || nomeScore > 0) partes.push({ valor: nomeScore >= 0.45 ? nomeScore : 0, peso: 0.55 });
   if (dados.bloco) partes.push({ valor: normalizarOCR(dados.bloco) === normalizarOCR(morador.bloco || '') ? 1 : 0, peso: 0.10 });
   if (dados.apartamento) partes.push({ valor: normalizarOCR(dados.apartamento) === normalizarOCR(morador.apartamento || '') ? 1 : 0, peso: 0.35 });
+  // Endereço auxilia na identificação; nomes e unidades têm peso maior.
+  const ruaNormalizada=(valor:string)=>normalizarOCR(valor.replace(/^\s*(?:rua|r\.|avenida|av\.|travessa|tv\.|logradouro)\s+/i,''));
+  if(dados.cep)partes.push({valor:somenteDigitosOCR(dados.cep)===somenteDigitosOCR(morador.cep||'')?1:0,peso:0.12});
+  if(dados.rua){const a=ruaNormalizada(dados.rua),b=ruaNormalizada(morador.rua||'');partes.push({valor:a&&b&&a===b?1:0,peso:0.15});}
+  if(dados.numero)partes.push({valor:normalizarOCR(dados.numero)===normalizarOCR(morador.numero||'')?1:0,peso:0.08});
+  if(dados.bairro)partes.push({valor:normalizarOCR(dados.bairro)===normalizarOCR(morador.bairro||'')?1:0,peso:0.05});
+  if(dados.cidade)partes.push({valor:normalizarOCR(dados.cidade)===normalizarOCR(morador.cidade||'')?1:0,peso:0.04});
+  if(dados.estado)partes.push({valor:normalizarOCR(dados.estado)===normalizarOCR(morador.estado||'')?1:0,peso:0.01});
   if (!partes.length) return 0;
   const pesoTotal = partes.reduce((s, p) => s + p.peso, 0);
   return partes.reduce((s, p) => s + p.valor * p.peso, 0) / pesoTotal;

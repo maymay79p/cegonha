@@ -75,6 +75,7 @@ export type ResultadoOCR = {
   cep?: string | null;
   rua?: string | null;
   numero?: string | null;
+  bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
   bloco?: string | null;
@@ -91,11 +92,10 @@ export type OCRMeta = {
   topCandidatoId?: string;
   topScore?: number;
   nomeDetectado?: string;
-  cpfDetectado?: string;
   blocoDetectado?: string;
   apartamentoDetectado?: string;
   reconheceuNome: boolean;
-  reconheceuCpf: boolean;
+  reconheceuEndereco?: boolean;
   reconheceuBloco: boolean;
   reconheceuApartamento: boolean;
 };

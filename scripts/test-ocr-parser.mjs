@@ -214,3 +214,9 @@ Bagé - RS
 CPF 123.456.789-09`, {nome:'Maria da Silva',rua:'Rua das Flores',numero:'150',cep:'96400-000',cidade:'Bagé',estado:'RS',cpf:null,bloco:'A',apartamento:'203'});
 assert.ok(calcularCompatibilidadeOCR({nome:'Maria da Silva',bloco:'B',apartamento:'999'},{nome:'Maria da Silva',bloco:'A',apartamento:'203'})>0);
 assert.ok(calcularCompatibilidadeOCR({nome:'',bloco:'B',apartamento:'203'},{nome:'Maria da Silva',bloco:'A',apartamento:'203'})>0);
+
+caso('bairro e endereço de entrega', 'DESTINATÁRIO: Ana Silva\nRua das Flores, 150\nBairro Centro\nCEP 96400-000\nBagé - RS\nCPF 123.456.789-09',{bairro:'Centro',rua:'Rua das Flores',numero:'150',cep:'96400-000',cidade:'Bagé',estado:'RS',cpf:null});
+const enderecoA={cep:'96400000',rua:'R. das Flores',numero:'150',bairro:'Centro',cidade:'Bagé',estado:'RS'};
+const etiqueta={nome:null,bloco:null,apartamento:null,cep:'96400-000',rua:'Rua das Flores',numero:'150',bairro:'Centro',cidade:'Bagé',estado:'RS'};
+assert.ok(calcularCompatibilidadeOCR(etiqueta,enderecoA)>calcularCompatibilidadeOCR(etiqueta,{cep:'12345678',rua:'Rua Azul',numero:'20',bairro:'Outro',cidade:'Pelotas',estado:'RS'}));
+assert.ok(calcularCompatibilidadeOCR({nome:null,bloco:null,apartamento:null,cep:'96400-000'},enderecoA)>0);
