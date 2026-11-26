@@ -13,7 +13,7 @@ import { radius, ThemeColors } from '../theme';
 type Filtro = 'pendente'|'retirada'|'hoje'|'retiradasHoje'|'atrasadas'|'todas';
 
 export default function PorteiroEncomendas({navigation,route}:any) {
-  const {perfil}=useAuth();
+  const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
   const [itens,setItens]=useState<any[]>([]);
@@ -45,7 +45,7 @@ export default function PorteiroEncomendas({navigation,route}:any) {
   const exibidos=useMemo(()=>{
     const hoje=new Date();hoje.setHours(0,0,0,0);
     const hojeMs=hoje.getTime();
-    return itens.filter(item=>{
+    return itens.map(item=>({...item,moradorNome:diretorio[item.moradorId]?.nome||item.moradorNome})).filter(item=>{
       const recebida=item.recebidaEm?.toDate?.()?.getTime?.()||0;
       const retirada=item.retiradaEm?.toDate?.()?.getTime?.()||0;
       const atrasada=item.status==='pendente'&&Date.now()-recebida>=3*86400000;
@@ -57,7 +57,7 @@ export default function PorteiroEncomendas({navigation,route}:any) {
       else passouFiltro=item.status===filtro;
       return passouFiltro&&correspondeBusca(montarTextoBuscaEncomenda(item),busca);
     });
-  },[itens,filtro,busca]);
+  },[itens,filtro,busca,diretorio]);
 
   const filtros:[Filtro,string][]=[['pendente','Pendentes'],['hoje','Recebidas hoje'],['atrasadas','+3 dias'],['retiradasHoje','Retiradas hoje'],['retirada','Retiradas'],['todas','Todas']];
 

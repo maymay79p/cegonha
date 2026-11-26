@@ -19,7 +19,7 @@ function categoria(tipo:string){
 }
 
 export default function Notificacoes({navigation}:any){
-  const {user,perfil}=useAuth();
+  const {user,perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const ehPortaria=perfil?.tipo==='porteiro';
   const styles=useMemo(()=>makeStyles(colors,ehPortaria),[colors,ehPortaria]);
@@ -135,7 +135,7 @@ export default function Notificacoes({navigation}:any){
       const lida=estaLida(item);const hint=dica(item);
       return <TouchableOpacity style={[styles.card,!lida&&styles.unread]} onPress={()=>abrirAviso(item)}>
         <View style={[styles.icon,!lida&&styles.iconUnread]}><Ionicons name={icon(item.tipo) as any} size={21} color={!lida?destaque:colors.muted}/></View>
-        <View style={{flex:1}}><View style={styles.cardTop}><Text style={styles.category}>{categoria(String(item.tipo||''))==='encomendas'?'ENCOMENDAS':categoria(String(item.tipo||''))==='comunidade'?'COMUNIDADE':'CONDOMÍNIO'}</Text>{!lida&&<Text style={styles.newTag}>NOVO</Text>}</View><Text style={styles.message}>{item.mensagem}</Text>{!!item.remetenteNome&&<Text style={styles.sender}>Enviado por {item.remetenteNome}</Text>}<Text style={styles.date}>{item.criadaEm?.toDate?.().toLocaleString('pt-BR')||''}</Text>{!!hint&&<Text style={styles.hint}>{hint}</Text>}</View>
+        <View style={{flex:1}}><View style={styles.cardTop}><Text style={styles.category}>{categoria(String(item.tipo||''))==='encomendas'?'ENCOMENDAS':categoria(String(item.tipo||''))==='comunidade'?'COMUNIDADE':'CONDOMÍNIO'}</Text>{!lida&&<Text style={styles.newTag}>NOVO</Text>}</View><Text style={styles.message}>{item.remetenteNome&&diretorio[item.remetenteId]?.nome&&String(item.mensagem||'').startsWith(item.remetenteNome+' ')?diretorio[item.remetenteId].nome+String(item.mensagem).slice(item.remetenteNome.length):item.mensagem}</Text>{!!item.remetenteNome&&<Text style={styles.sender}>Enviado por {diretorio[item.remetenteId]?.nome||item.remetenteNome}</Text>}<Text style={styles.date}>{item.criadaEm?.toDate?.().toLocaleString('pt-BR')||''}</Text>{!!hint&&<Text style={styles.hint}>{hint}</Text>}</View>
       </TouchableOpacity>;
     }}/>} 
   </View>;

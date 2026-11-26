@@ -11,11 +11,12 @@ import { EmptyState, LoadingCards } from '../components/States';
 import { radius, ThemeColors } from '../theme';
 
 export default function PessoaDetalhes({route,navigation}:any){
-  const {perfil}=useAuth();
+  const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
   // Somente dados do diretório do condomínio.
-  const pessoa=route.params?.pessoa||{};
+  const original=route.params?.pessoa||{};
+  const pessoa={...original,...diretorio[original.id]};
   const [encomendas,setEncomendas]=useState<any[]>([]);
   const [loading,setLoading]=useState(true);
 

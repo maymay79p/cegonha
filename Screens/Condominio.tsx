@@ -82,7 +82,7 @@ export default function Condominio({ navigation }: any) {
   if (!perfil?.condominioId) return <KeyboardScreen contentContainerStyle={styles.container}><Text style={styles.title}>Condomínio</Text><Text style={styles.muted}>Sua conta ainda não está vinculada a um condomínio.</Text></KeyboardScreen>;
 
   return <KeyboardScreen contentContainerStyle={styles.container}>
-    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()}><Ionicons name="arrow-back" size={21} color={colors.text}/></TouchableOpacity><View><Text style={styles.eyebrow}>CONDOMÍNIO</Text><Text style={styles.title}>{perfil.condominioNome || dados?.nome || 'Condomínio'}</Text></View></View>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()}><Ionicons name="arrow-back" size={21} color={colors.text}/></TouchableOpacity><View style={{flex:1,minWidth:0}}><Text style={styles.eyebrow}>CONDOMÍNIO</Text><Text style={styles.title}>{perfil.condominioNome || dados?.nome || 'Condomínio'}</Text></View></View>
     <View style={styles.card}>
       <Text style={styles.label}>CÓDIGO DE ACESSO</Text>
       <Text style={styles.code}>{perfil?.condominioCodigo || dados?.codigoExibicao || '—'}</Text>

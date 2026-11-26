@@ -11,7 +11,7 @@ import { correspondeBusca, normalizarBusca } from '../utils/busca';
 import { radius, ThemeColors } from '../theme';
 
 export default function OCRHistorico({ navigation }: any) {
-  const { perfil } = useAuth();
+  const { perfil , diretorio } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [itens, setItens] = useState<any[]>([]);
@@ -34,14 +34,14 @@ export default function OCRHistorico({ navigation }: any) {
   const exibidos = useMemo(() => {
     return itens.filter(item => correspondeBusca(normalizarBusca([
       item.nomeDetectado,
-      item.moradorConfirmadoNome,
-      item.porteiroNome,
+      diretorio[item.moradorConfirmadoId]?.nome||item.moradorConfirmadoNome,
+      diretorio[item.porteiroId]?.nome||item.porteiroNome,
       item.blocoDetectado,
       item.blocoDetectado ? `bloco ${item.blocoDetectado} bl ${item.blocoDetectado}` : '',
       item.apartamentoDetectado,
       item.apartamentoDetectado ? `apartamento ${item.apartamentoDetectado} apto ${item.apartamentoDetectado} ap ${item.apartamentoDetectado}` : '',
     ].join(' ')), busca));
-  }, [itens, busca]);
+  }, [itens, busca,diretorio]);
 
   if (perfil?.tipo !== 'porteiro') return null;
 
@@ -58,8 +58,8 @@ export default function OCRHistorico({ navigation }: any) {
         <View style={styles.top}><Text style={styles.name}>{item.nomeDetectado || 'Nome não identificado'}</Text><Text style={styles.score}>{Math.round((item.topScore || 0) * 100)}%</Text></View>
         <Text style={styles.meta}>Endereço reconhecido: {item.reconheceuEndereco ? 'sim' : 'não'}</Text>
         <Text style={styles.meta}>Bloco {item.blocoDetectado || '—'} · Ap. {item.apartamentoDetectado || '—'}</Text>
-        <View style={[styles.status,styles.statusOk]}><Ionicons name="checkmark-circle-outline" size={15} color={colors.success}/><Text style={[styles.statusText,{color:colors.success}]}>{`Confirmada para ${item.moradorConfirmadoNome || 'morador'}`}</Text></View>
-        <Text style={styles.date}>{item.criadoEm?.toDate?.().toLocaleString('pt-BR') || ''}{item.porteiroNome ? ` · ${item.porteiroNome}` : ''}</Text>
+        <View style={[styles.status,styles.statusOk]}><Ionicons name="checkmark-circle-outline" size={15} color={colors.success}/><Text style={[styles.statusText,{color:colors.success}]}>{`Confirmada para ${diretorio[item.moradorConfirmadoId]?.nome || item.moradorConfirmadoNome || 'morador'}`}</Text></View>
+        <Text style={styles.date}>{item.criadoEm?.toDate?.().toLocaleString('pt-BR') || ''}{(diretorio[item.porteiroId]?.nome||item.porteiroNome) ? ` · ${diretorio[item.porteiroId]?.nome||item.porteiroNome}` : ''}</Text>
       </View>}
     />}
   </View>;

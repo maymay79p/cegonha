@@ -56,7 +56,7 @@ function origemLegivel(origem:unknown){
 }
 
 export default function Relatorios({navigation}:any){
-  const {perfil}=useAuth();
+  const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
   const [encomendas,setEncomendas]=useState<any[]>([]);
@@ -202,7 +202,7 @@ export default function Relatorios({navigation}:any){
 
       <Text style={styles.section}>Pendências mais antigas</Text>
       {resumo.antigas.length?<View>{resumo.antigas.map(item=><TouchableOpacity key={item.id} style={styles.pendingRow} onPress={()=>navigation.navigate('Detalhes',{encomenda:item})}>
-        <View style={{flex:1}}><Text style={styles.pendingName}>{item.moradorNome||'Morador'}</Text><Text style={styles.pendingMeta}>Bloco {item.bloco||'-'} · Ap. {item.apartamento||'-'} · {item.codigoReferencia?`#${item.codigoReferencia}`:'sem código'}</Text></View>
+        <View style={{flex:1}}><Text style={styles.pendingName}>{diretorio[item.moradorId]?.nome||item.moradorNome||'Morador'}</Text><Text style={styles.pendingMeta}>Bloco {item.bloco||'-'} · Ap. {item.apartamento||'-'} · {item.codigoReferencia?`#${item.codigoReferencia}`:'sem código'}</Text></View>
         <View style={styles.daysBadge}><Text style={styles.daysText}>{item.dias} dias</Text></View>
       </TouchableOpacity>)}</View>:<EmptyState icon="checkmark-done-outline" title="Sem atrasos" text="Não há encomendas aguardando retirada há mais de 3 dias."/>}
 

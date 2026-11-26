@@ -28,7 +28,7 @@ function formatarDuracao(ms:number){
 
 export default function Detalhes({route,navigation}:any){
   const inicial=route.params.encomenda;
-  const {perfil}=useAuth();
+  const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const ehPortaria=perfil?.tipo==='porteiro';
   const ehMorador=perfil?.tipo==='morador';
@@ -61,14 +61,14 @@ export default function Detalhes({route,navigation}:any){
   },[inicial.id]);
 
   const historico=useMemo(()=>{
-    if(encomenda.historico?.length)return encomenda.historico;
+    if(encomenda.historico?.length)return encomenda.historico.map((ev:any)=>({...ev,atorNome:diretorio[ev.atorId]?.nome||ev.atorNome}));
     const h:any[]=[];
-    if(encomenda.recebidaEm?.toDate)h.push({tipo:'recebida',titulo:'Recebida pela portaria',data:encomenda.recebidaEm.toDate().toISOString(),atorNome:encomenda.porteiroNome});
-    if(encomenda.moradorNotificadoEm?.toDate)h.push({tipo:'notificada',titulo:'Morador notificado',data:encomenda.moradorNotificadoEm.toDate().toISOString(),atorNome:encomenda.porteiroNome});
+    if(encomenda.recebidaEm?.toDate)h.push({tipo:'recebida',titulo:'Recebida pela portaria',data:encomenda.recebidaEm.toDate().toISOString(),atorNome:diretorio[encomenda.porteiroId]?.nome||encomenda.porteiroNome});
+    if(encomenda.moradorNotificadoEm?.toDate)h.push({tipo:'notificada',titulo:'Morador notificado',data:encomenda.moradorNotificadoEm.toDate().toISOString(),atorNome:diretorio[encomenda.porteiroId]?.nome||encomenda.porteiroNome});
     if(encomenda.status==='pendente')h.push({tipo:'pendente',titulo:'Aguardando retirada',data:encomenda.recebidaEm?.toDate?.().toISOString?.()||''});
-    if(encomenda.retiradaEm?.toDate)h.push({tipo:'retirada',titulo:'Retirada registrada',data:encomenda.retiradaEm.toDate().toISOString(),atorNome:encomenda.retiradaPorNome,observacao:encomenda.retiradaRecebedorNome?`Entregue a: ${encomenda.retiradaRecebedorNome}`:''});
+    if(encomenda.retiradaEm?.toDate)h.push({tipo:'retirada',titulo:'Retirada registrada',data:encomenda.retiradaEm.toDate().toISOString(),atorNome:diretorio[encomenda.retiradaPorId]?.nome||encomenda.retiradaPorNome,observacao:encomenda.retiradaRecebedorNome?`Entregue a: ${encomenda.retiradaRecebedorNome}`:''});
     return h;
-  },[encomenda]);
+  },[encomenda,diretorio]);
 
   const retiradaSolicitada=!!solicitacaoRetirada&&encomenda.status==='pendente';
   const retiradaConfirmada=encomenda.status==='retirada';
@@ -155,7 +155,7 @@ export default function Detalhes({route,navigation}:any){
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()}><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity>
       <Text style={styles.eyebrow}>ENCOMENDA {encomenda.codigoReferencia?'#'+encomenda.codigoReferencia:''}</Text>
-      <Text style={styles.title}>{encomenda.moradorNome}</Text>
+      <Text style={styles.title}>{diretorio[encomenda.moradorId]?.nome||encomenda.moradorNome}</Text>
       <Text style={styles.subtitle}>Bloco {encomenda.bloco} · Ap. {encomenda.apartamento}</Text>
 
       <View style={styles.infoCard}>
@@ -165,7 +165,7 @@ export default function Detalhes({route,navigation}:any){
         </View>
         {!!encomenda.descricao&&<><Text style={styles.label}>Descrição</Text><Text style={styles.value}>{encomenda.descricao}</Text></>}
         <View style={styles.infoGrid}>
-          <View style={{flex:1}}><Text style={styles.label}>Registrada por</Text><Text style={styles.value}>{encomenda.porteiroNome||'Portaria'}</Text></View>
+          <View style={{flex:1}}><Text style={styles.label}>Registrada por</Text><Text style={styles.value}>{diretorio[encomenda.porteiroId]?.nome||encomenda.porteiroNome||'Portaria'}</Text></View>
           <View style={{flex:1}}><Text style={styles.label}>{retiradaConfirmada?'Tempo até retirada':'Tempo aguardando'}</Text><Text style={styles.value}>{tempoAguardando}</Text></View>
         </View>
         {retiradaConfirmada&&!!encomenda.retiradaRecebedorNome&&<><Text style={styles.label}>Entregue a</Text><Text style={styles.value}>{encomenda.retiradaRecebedorNome}</Text></>}

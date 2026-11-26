@@ -48,7 +48,7 @@ function mensagemErro(e: any, padrao: string) {
 }
 
 export default function Denuncias({ navigation }: any) {
-  const { perfil, user } = useAuth();
+  const { perfil, user , diretorio } = useAuth();
   const { colors } = useTheme();
   const ehPortaria = perfil?.tipo === 'porteiro';
   const styles = useMemo(() => makeStyles(colors, ehPortaria), [colors, ehPortaria]);
@@ -216,7 +216,7 @@ export default function Denuncias({ navigation }: any) {
         return <View style={styles.card}>
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
-              <View style={styles.authorRow}><Text style={[styles.author,autorBanido&&styles.authorBanned]}>Publicação de {item.autorNome || 'Usuário'}</Text>{autorBanido&&<View style={styles.bannedBadge}><Ionicons name="ban" size={11} color={colors.danger}/><Text style={styles.bannedBadgeText}>Banido</Text></View>}</View>
+              <View style={styles.authorRow}><Text style={[styles.author,autorBanido&&styles.authorBanned]}>Publicação de {diretorio[item.autorId]?.nome || item.autorNome || 'Usuário'}</Text>{autorBanido&&<View style={styles.bannedBadge}><Ionicons name="ban" size={11} color={colors.danger}/><Text style={styles.bannedBadgeText}>Banido</Text></View>}</View>
               <Text style={styles.meta}>{dataDenuncia(item)}</Text>
             </View>
             <View style={[styles.status, status === 'pendente' ? styles.statusPending : styles.statusDone]}>

@@ -12,7 +12,7 @@ import { correspondeBusca, montarTextoBuscaPessoa } from '../utils/busca';
 import { radius, ThemeColors } from '../theme';
 
 export default function SolicitacoesCondominio({ navigation }: any) {
-  const { perfil } = useAuth();
+  const { perfil , diretorio } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [itens, setItens] = useState<any[]>([]);
@@ -97,7 +97,7 @@ export default function SolicitacoesCondominio({ navigation }: any) {
     {loading ? <LoadingCards /> : <FlatList contentContainerStyle={styles.list} data={exibidas} keyExtractor={i => i.id} ListEmptyComponent={<EmptyState icon="people-outline" title={pendentes.length ? 'Nenhuma solicitação encontrada' : 'Tudo em dia'} text={pendentes.length ? 'Tente buscar por nome, bloco, apartamento ou e-mail.' : 'Não há moradores aguardando aprovação.'} />} renderItem={({item}) => {
       const ocupado = processandoId === item.id;
       return <View style={styles.card}>
-        <Text style={styles.name}>{item.moradorNome}</Text><Text style={styles.meta}>{item.solicitanteTipo === 'porteiro' ? 'Acesso solicitado: Portaria' : `Bloco ${item.bloco || '-'} · Ap. ${item.apartamento || '-'}`}</Text><Text style={styles.meta}>{item.email || ''}</Text>
+        <Text style={styles.name}>{diretorio[item.moradorId]?.nome||item.moradorNome}</Text><Text style={styles.meta}>{item.solicitanteTipo === 'porteiro' ? 'Acesso solicitado: Portaria' : `Bloco ${item.bloco || '-'} · Ap. ${item.apartamento || '-'}`}</Text><Text style={styles.meta}>{item.email || ''}</Text>
         <View style={styles.actions}><TouchableOpacity style={[styles.reject, ocupado && styles.disabled]} onPress={() => decidir(item, 'rejeitada')} disabled={!!processandoId}><Text style={styles.rejectText}>{ocupado ? 'Salvando...' : 'Recusar'}</Text></TouchableOpacity><TouchableOpacity style={[styles.approve, ocupado && styles.disabled]} onPress={() => decidir(item, 'aprovada')} disabled={!!processandoId}><Ionicons name="checkmark" size={18} color="#fff" /><Text style={styles.approveText}>{ocupado ? 'Salvando...' : 'Aprovar'}</Text></TouchableOpacity></View>
       </View>;
     }} />}

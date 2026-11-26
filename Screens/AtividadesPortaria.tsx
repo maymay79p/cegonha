@@ -48,7 +48,7 @@ function icone(acao:string){
 }
 
 export default function AtividadesPortaria({navigation}:any){
-  const {perfil}=useAuth();
+  const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
   const [auditoria,setAuditoria]=useState<any[]>([]);
@@ -82,6 +82,7 @@ export default function AtividadesPortaria({navigation}:any){
             condominioId:item.condominioId,
             atorId:item.banidoPorId||'',
             atorNome:item.banidoPorNome||'Portaria',
+            alvoId:item.usuarioId||'',
             alvoNome:item.usuarioNome||'Usuário',
             acao:'mural_banimento',
             detalhe:'Publicação bloqueada para este perfil no mural',
@@ -93,6 +94,7 @@ export default function AtividadesPortaria({navigation}:any){
             condominioId:item.condominioId,
             atorId:item.banidoPorId||'',
             atorNome:item.banidoPorNome||'Portaria',
+            alvoId:item.usuarioId||'',
             alvoNome:item.usuarioNome||'Usuário',
             acao:'mural_banimento',
             detalhe:'Perfil atualmente banido do mural',
@@ -105,6 +107,7 @@ export default function AtividadesPortaria({navigation}:any){
             condominioId:item.condominioId,
             atorId:item.desbanidoPorId||'',
             atorNome:item.desbanidoPorNome||'Portaria',
+            alvoId:item.usuarioId||'',
             alvoNome:item.usuarioNome||'Usuário',
             acao:'mural_desbanimento',
             detalhe:'Permissão para publicar no mural restaurada',
@@ -122,7 +125,7 @@ export default function AtividadesPortaria({navigation}:any){
     return()=>{unsubAuditoria();unsubBanidos();};
   },[perfil?.tipo,perfil?.condominioId]);
 
-  const itens=useMemo(()=>[...auditoria,...moderacao].sort((a,b)=>segundos(b.criadoEm)-segundos(a.criadoEm)),[auditoria,moderacao]);
+  const itens=useMemo(()=>[...auditoria,...moderacao].map(i=>({...i,atorNome:diretorio[i.atorId]?.nome||i.atorNome,alvoNome:diretorio[i.alvoId||i.moradorId||i.usuarioId]?.nome||i.alvoNome})).sort((a,b)=>segundos(b.criadoEm)-segundos(a.criadoEm)),[auditoria,moderacao,diretorio]);
   const exibidos=useMemo(()=>filtro==='todas'?itens:itens.filter(i=>grupo(String(i.acao||''))===filtro),[itens,filtro]);
   const loading=!auditoriaPronta||!moderacaoPronta;
   if(perfil?.tipo!=='porteiro')return null;

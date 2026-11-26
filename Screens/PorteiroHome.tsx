@@ -13,7 +13,7 @@ import { radius, shadow, ThemeColors } from '../theme';
 function inicioDoDia() { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); }
 
 export default function PorteiroHome({ navigation }: any) {
-  const { perfil } = useAuth();
+  const { perfil , diretorio } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [encomendas,setEncomendas] = useState<any[]>([]);
@@ -65,12 +65,12 @@ export default function PorteiroHome({ navigation }: any) {
     const retiradas = encomendas.filter(e=>e.retiradaEm?.toDate && e.recebidaEm?.toDate);
     const mediaHoras = retiradas.length ? retiradas.reduce((s,e)=>s+(e.retiradaEm.toDate().getTime()-e.recebidaEm.toDate().getTime())/3600000,0)/retiradas.length : 0;
     const contagem:Record<string,{nome:string,total:number}> = {};
-    pendentes.forEach(e=>{ const k=e.moradorId; contagem[k]=contagem[k]||{nome:e.moradorNome,total:0}; contagem[k].total++; });
+    pendentes.forEach(e=>{ const k=e.moradorId; contagem[k]=contagem[k]||{nome:diretorio[e.moradorId]?.nome||e.moradorNome,total:0}; contagem[k].total++; });
     return {pendentes:pendentes.length,recebidasHoje,retiradasHoje,mais3,mediaHoras,top:Object.values(contagem).sort((a,b)=>b.total-a.total).slice(0,3)};
-  },[encomendas]);
+  },[encomendas,diretorio]);
 
   return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-    <Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Visão de hoje</Text><Text style={styles.condo}>{perfil?.condominioNome || 'Condomínio'}{perfil?.condominioCodigo ? ' · ' + perfil.condominioCodigo : ''}</Text>
+    <Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Visão de hoje</Text><Text style={styles.condo}>{perfil?.condominioNome || 'Condomínio'}</Text>{!!perfil?.condominioCodigo&&<Text style={{color:colors.muted,fontSize:13,marginTop:-10,marginBottom:15}}>Código: {perfil.condominioCodigo}</Text>}
     {loading ? <LoadingCards count={2}/> : <>
       <View style={styles.grid}>
         <TouchableOpacity style={styles.stat} onPress={()=>navigation.navigate('Encomendas',{filtroInicial:'hoje'})}><Text style={styles.number}>{stats.recebidasHoje}</Text><Text style={styles.statLabel}>Recebidas hoje</Text></TouchableOpacity>
