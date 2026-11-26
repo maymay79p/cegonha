@@ -139,7 +139,6 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     {!!toast && <View pointerEvents="box-none" style={styles.toastLayer}>
       <Pressable
         accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
         onPress={() => setToast(null)}
         style={[styles.toast, enhancedVisualFeedback && styles.toastEnhanced]}
       >
