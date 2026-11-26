@@ -247,7 +247,7 @@ service cloud.firestore {
         && request.resource.data.tipo == resource.data.tipo
         && request.resource.data.email == resource.data.email
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nome','cpf','telefone','telefoneDigitos','bloco','apartamento','atualizadoEm',
+          'nome','cpf','telefone','telefoneDigitos','bloco','apartamento','atualizadoEm','cep','rua','numero','bairro','cidade','estado',
           'mostrarCodigoCondominio','condominioId','condominioNome','condominioCodigo',
           'vinculoSolicitacaoId','vinculadoEm'
         ])
@@ -262,6 +262,18 @@ service cloud.firestore {
         && request.resource.data.get('bloco', '').size() <= 30
         && request.resource.data.get('apartamento', '') is string
         && request.resource.data.get('apartamento', '').size() <= 30
+        && request.resource.data.get('cep','') is string
+        && request.resource.data.get('cep','').size() <= 8
+        && request.resource.data.get('rua','') is string
+        && request.resource.data.get('rua','').size() <= 120
+        && request.resource.data.get('numero','') is string
+        && request.resource.data.get('numero','').size() <= 15
+        && request.resource.data.get('bairro','') is string
+        && request.resource.data.get('bairro','').size() <= 80
+        && request.resource.data.get('cidade','') is string
+        && request.resource.data.get('cidade','').size() <= 80
+        && request.resource.data.get('estado','') is string
+        && request.resource.data.get('estado','').size() <= 2
         && (
           (
             request.resource.data.condominioId == resource.data.get('condominioId', '')
@@ -279,6 +291,36 @@ service cloud.firestore {
             && request.resource.data.get('condominioCodigo', '') == get(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.vinculoSolicitacaoId)).data.condominioCodigo
           )
         );
+      allow delete: if false;
+    }
+
+    // Endereço completo somente para o titular e a portaria do mesmo condomínio.
+    match /enderecosEntrega/{uid} {
+      allow get: if logado() && request.auth.uid == uid || (porteiro() && mesmoCondominio(resource.data.condominioId));
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow create, update: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','condominioId','cep','rua','numero','bairro','cidade','estado','atualizadoEm'])
+        && request.resource.data.uid == uid
+        && getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'morador'
+        && request.resource.data.condominioId == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('condominioId','')
+        && request.resource.data.cep == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('cep','')
+        && request.resource.data.rua == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('rua','')
+        && request.resource.data.numero == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('numero','')
+        && request.resource.data.bairro == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bairro','')
+        && request.resource.data.cidade == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('cidade','')
+        && request.resource.data.estado == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('estado','')
+        && request.resource.data.get('cep','') is string
+        && request.resource.data.get('cep','').size() <= 8
+        && request.resource.data.get('rua','') is string
+        && request.resource.data.get('rua','').size() <= 120
+        && request.resource.data.get('numero','') is string
+        && request.resource.data.get('numero','').size() <= 15
+        && request.resource.data.get('bairro','') is string
+        && request.resource.data.get('bairro','').size() <= 80
+        && request.resource.data.get('cidade','') is string
+        && request.resource.data.get('cidade','').size() <= 80
+        && request.resource.data.get('estado','') is string
+        && request.resource.data.get('estado','').size() <= 2;
       allow delete: if false;
     }
 

@@ -1,3 +1,4 @@
+import { normalizarEndereco } from '../utils/endereco';
 import {
   collection,
   doc,
@@ -156,6 +157,7 @@ export async function concluirVinculoAprovado({
     vinculadoEm: serverTimestamp(),
   });
   batch.set(doc(db, 'diretorioUsuarios', moradorId), { uid: moradorId, nome: dados.nome, tipo: dados.tipo, condominioId: solicitacao.condominioId, bloco: dados.tipo === 'morador' ? dados.bloco || '' : '', apartamento: dados.tipo === 'morador' ? dados.apartamento || '' : '', atualizadoEm: serverTimestamp() });
+  if(dados.tipo==='morador')batch.set(doc(db,'enderecosEntrega',moradorId),{uid:moradorId,condominioId:solicitacao.condominioId,...normalizarEndereco(dados),atualizadoEm:serverTimestamp()});
   batch.update(solicitacaoRef, {
     status: 'concluida',
     concluidaEm: serverTimestamp(),

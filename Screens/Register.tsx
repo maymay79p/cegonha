@@ -1,3 +1,5 @@
+import { EnderecoCampos } from '../components/EnderecoCampos';
+import { Endereco, enderecoValido, normalizarEndereco } from '../utils/endereco';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,6 +30,7 @@ type CadastroPendente = {
   nomeCondominio: string;
   bloco: string;
   apartamento: string;
+  endereco?: Endereco;
   telefone: string;
   condominioPorteiro: Condominio | null;
 };
@@ -55,6 +58,7 @@ export default function Register({ route, navigation }: any) {
   const [condominioConfirmado, setCondominioConfirmado] = useState<string | null>(null);
   const [bloco, setBloco] = useState('');
   const [apartamento, setApartamento] = useState('');
+  const [endereco,setEndereco]=useState<Endereco>(normalizarEndereco());
   const [telefone, setTelefone] = useState('');
   const [loading, setLoading] = useState(false);
   const [verificando, setVerificando] = useState(false);
@@ -73,6 +77,7 @@ export default function Register({ route, navigation }: any) {
     setNomeCondominio(pendente.nomeCondominio);
     setBloco(pendente.bloco);
     setApartamento(pendente.apartamento);
+    setEndereco(normalizarEndereco(pendente.endereco));
     setTelefone(formatarTelefoneBR(pendente.telefone));
     if (pendente.condominioPorteiro?.nome) setCondominioConfirmado(pendente.condominioPorteiro.nome);
   }
@@ -142,6 +147,7 @@ export default function Register({ route, navigation }: any) {
     if (!cadastroAutenticado && (!email.trim() || !senha)) return setErroFormulario('Informe e-mail e senha.'), false;
     if (!cadastroAutenticado && senha.length < 8) return setErroFormulario('A senha deve ter pelo menos 8 caracteres.'), false;
     if (!cadastroAutenticado && (!/[A-Za-z]/.test(senha) || !/\d/.test(senha))) return setErroFormulario('Use uma senha com pelo menos uma letra e um número.'), false;
+    if (tipo === 'morador' && !enderecoValido(endereco)) return setErroFormulario('Preencha CEP, rua, número, bairro, cidade e UF válidos.'), false;
     if (tipo === 'morador' && (!bloco.trim() || !apartamento.trim())) return setErroFormulario('Informe bloco e apartamento.'), false;
     if (tipo === 'porteiro' && modoPorteiro === 'criar' && nomeCondominio.trim().length < 3) return setErroFormulario('Informe o nome do condomínio.'), false;
     if (precisaCodigoPorteiro && !codigoCondominio.trim()) return setErroFormulario('Informe o código do condomínio em que você trabalha.'), false;
@@ -176,6 +182,7 @@ export default function Register({ route, navigation }: any) {
       nomeCondominio: nomeCondominio.trim(),
       bloco: tipo === 'morador' ? bloco.trim().toUpperCase() : '',
       apartamento: tipo === 'morador' ? apartamento.trim() : '',
+      endereco: tipo==='morador'?normalizarEndereco(endereco):normalizarEndereco(),
       telefone: formatarTelefoneBR(telefone),
       condominioPorteiro,
     };
@@ -193,6 +200,7 @@ export default function Register({ route, navigation }: any) {
       condominioCodigo: pendente.tipo === 'porteiro' && pendente.modoPorteiro === 'criar' ? (pendente.condominioPorteiro?.codigoExibicao || '') : '',
       bloco: pendente.bloco,
       apartamento: pendente.apartamento,
+      ...normalizarEndereco(pendente.endereco),
       telefone: pendente.telefone,
       fotoPerfil: '',
       mostrarCodigoCondominio: pendente.tipo === 'porteiro' && pendente.modoPorteiro === 'criar',
@@ -427,6 +435,7 @@ export default function Register({ route, navigation }: any) {
         {!!condominioConfirmado&&<View style={styles.confirmedRow}><Ionicons name="checkmark-circle" size={17} color={colors.success}/><Text style={styles.confirmed}>{condominioConfirmado}</Text></View>}
       </>}
       {tipo==='morador'&&<View style={styles.twoCols}><TextInput style={[styles.input,styles.half]} placeholder="Bloco" autoCapitalize="characters" value={bloco} onChangeText={v=>{setBloco(v);setErroFormulario('');}}/><TextInput style={[styles.input,styles.half]} placeholder="Apartamento" value={apartamento} onChangeText={v=>{setApartamento(v);setErroFormulario('');}}/></View>}
+       {tipo==='morador'&&<EnderecoCampos valor={endereco} onChange={v=>{setEndereco(v);setErroFormulario('');}} inputStyle={styles.input}/>}
       <TextInput style={styles.input} placeholder="Telefone · (00) 00000-0000" keyboardType="phone-pad" value={telefone} onChangeText={valor=>{setTelefone(formatarTelefoneBR(valor));setErroFormulario('');}} maxLength={15}/>
       <Text style={styles.fieldHint}>Telefone obrigatório com DDD e exclusivo por conta. São aceitos números fixos ou celulares brasileiros.</Text>
       <TextInput style={[styles.input,cadastroAutenticado&&styles.readonly]} placeholder="E-mail" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" value={email} onChangeText={v=>{setEmail(v);setErroFormulario('');}} editable={!cadastroAutenticado}/>

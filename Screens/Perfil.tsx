@@ -1,3 +1,5 @@
+import { EnderecoCampos } from '../components/EnderecoCampos';
+import { Endereco, enderecoValido, normalizarEndereco } from '../utils/endereco';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { signOut } from 'firebase/auth';
@@ -30,6 +32,7 @@ export default function Perfil({ navigation }: any) {
   const [telefone, setTelefone] = useState('');
   const [bloco, setBloco] = useState('');
   const [apartamento, setApartamento] = useState('');
+  const [endereco,setEndereco]=useState<Endereco>(normalizarEndereco());
   const [codigo, setCodigo] = useState('');
   const [fotoPerfil, setFotoPerfil] = useState('');
   const [solicitacao, setSolicitacao] = useState<any>(null);
@@ -44,7 +47,8 @@ export default function Perfil({ navigation }: any) {
     setTelefone(formatarTelefoneBR(perfil.telefone || ''));
     setBloco(perfil.bloco || '');
     setApartamento(perfil.apartamento || '');
-  }, [perfil?.nome, perfil?.cpf, perfil?.telefone, perfil?.bloco, perfil?.apartamento]);
+    setEndereco(normalizarEndereco(perfil));
+  }, [perfil?.nome, perfil?.cpf, perfil?.telefone, perfil?.bloco, perfil?.apartamento, perfil?.cep, perfil?.rua, perfil?.numero, perfil?.bairro, perfil?.cidade, perfil?.estado]);
 
   useEffect(() => {
     let ativo = true;
@@ -74,6 +78,7 @@ export default function Perfil({ navigation }: any) {
     if (!nome.trim()) return setErroDados('Informe seu nome completo.');
     if (!validarCPF(cpf)) return setErroDados('Informe um CPF válido no formato 000.000.000-00.');
     if (!validarTelefoneBR(telefone)) return setErroDados('Informe um telefone brasileiro válido com DDD.');
+    if (perfil.tipo === 'morador' && !enderecoValido(endereco)) return setErroDados('Preencha CEP, rua, número, bairro, cidade e UF válidos.');
     if (perfil.tipo === 'morador' && (!bloco.trim() || !apartamento.trim())) return setErroDados('Informe bloco e apartamento.');
     try {
       setSalvando(true);
@@ -91,6 +96,7 @@ export default function Perfil({ navigation }: any) {
           telefone:telefoneNovo,
           bloco:perfil.tipo === 'morador' ? bloco.trim().toUpperCase() : '',
           apartamento:perfil.tipo === 'morador' ? apartamento.trim() : '',
+          ...(perfil.tipo==='morador'?normalizarEndereco(endereco):{}),
           atualizadoEm:serverTimestamp(),
         },
       });
@@ -192,6 +198,8 @@ export default function Perfil({ navigation }: any) {
       <Text style={styles.fieldHint}>Use DDD + número brasileiro. O telefone também deve ser exclusivo por conta.</Text>
       <View style={styles.readonly}><Text style={styles.readonlyLabel}>E-mail de acesso</Text><Text style={styles.readonlyValue}>{perfil.email}</Text></View>
       {isMorador && <View style={styles.twoCols}><TextInput style={[styles.input,styles.half]} placeholder="Bloco" autoCapitalize="characters" value={bloco} onChangeText={v=>{setBloco(v);setErroDados('');}}/><TextInput style={[styles.input,styles.half]} placeholder="Apartamento" value={apartamento} onChangeText={v=>{setApartamento(v);setErroDados('');}}/></View>}
+       {isMorador&&<EnderecoCampos valor={endereco} onChange={v=>{setEndereco(v);setErroDados('');}} inputStyle={styles.input}/>}
+       {isMorador&&!enderecoValido(normalizarEndereco(perfil))&&<Text style={{color:colors.muted,fontSize:13,marginBottom:8}}>Complete o endereço para ajudar a portaria a identificar suas entregas.</Text>}
       {!!erroDados && <View style={styles.inlineError}><Ionicons name="alert-circle-outline" size={18} color={colors.danger}/><Text style={styles.inlineErrorText}>{erroDados}</Text></View>}
       <TouchableOpacity style={[styles.primary,salvando&&{opacity:.55}]} onPress={salvarDados} disabled={salvando}><Ionicons name="save-outline" size={18} color="#fff"/><Text style={styles.primaryText}>{salvando?'Salvando...':'Salvar alterações'}</Text></TouchableOpacity>
     </View>

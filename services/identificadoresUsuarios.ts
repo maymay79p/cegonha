@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { doc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { somenteDigitos } from '../utils/validacao';
+import { normalizarEndereco } from '../utils/endereco';
 
 type DadosUsuario = Record<string, any>;
 type TipoIdentificador = 'cpf' | 'telefone' | 'email';
@@ -145,6 +146,7 @@ export async function salvarCadastroComIdentificadores(params: {
         ...dadosDiretorio(params.uid, dadosCompletos),
         atualizadoEm: serverTimestamp(),
       });
+      if(dadosCompletos.tipo==='morador')transaction.set(doc(db,'enderecosEntrega',params.uid),{uid:params.uid,condominioId:dadosCompletos.condominioId||'',...normalizarEndereco(dadosCompletos),atualizadoEm:serverTimestamp()});
     });
   } catch (e: any) {
     erroUnicidade(e);
@@ -204,6 +206,7 @@ export async function atualizarPerfilComIdentificadores(params: {
         ...dadosDiretorio(params.uid, atualizados),
         atualizadoEm: serverTimestamp(),
       });
+      if(atualizados.tipo==='morador')transaction.set(doc(db,'enderecosEntrega',params.uid),{uid:params.uid,condominioId:atualizados.condominioId||'',...normalizarEndereco(atualizados),atualizadoEm:serverTimestamp()});
 
       if (antigos.cpfId !== novos.cpfId) transaction.delete(antigos.cpfRef);
       if (antigos.telefoneId !== novos.telefoneId) transaction.delete(antigos.telefoneRef);
@@ -243,4 +246,5 @@ export async function sincronizarDiretorioUsuario(params: DadosUsuario & { id?: 
     ...dadosDiretorio(uid, params),
     atualizadoEm: serverTimestamp(),
   });
+  if(params.tipo==='morador')await setDoc(doc(db,'enderecosEntrega',uid),{uid,condominioId:params.condominioId||'',...normalizarEndereco(params),atualizadoEm:serverTimestamp()});
 }

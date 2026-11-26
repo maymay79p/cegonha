@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User, onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { sincronizarDiretorioUsuario, sincronizarIdentificadoresExistentes } from '../services/identificadoresUsuarios';
 
@@ -15,6 +15,12 @@ export type PerfilUsuario = {
   condominioCodigo?: string;
   bloco?: string;
   apartamento?: string;
+  cep?: string;
+  rua?: string;
+  numero?: string;
+  bairro?: string;
+  cidade?: string;
+  estado?: string;
   telefone?: string;
   cpf?: string;
   fotoPerfil?: string;
@@ -25,11 +31,12 @@ type AuthContextType = {
   user: User | null;
   perfil: PerfilUsuario | null;
   loading: boolean;
+  diretorio: Record<string,{nome:string;tipo:string;bloco?:string;apartamento?:string}>;
   recarregarPerfil: () => Promise<void>;
   aplicarPerfilLocal: (perfil: PerfilUsuario) => Promise<void>;
 };
 
-const AuthContext = createContext<AuthContextType>({ user: null, perfil: null, loading: true, recarregarPerfil: async () => {}, aplicarPerfilLocal: async () => {} });
+const AuthContext = createContext<AuthContextType>({ user: null, perfil: null, loading: true, diretorio:{}, recarregarPerfil: async () => {}, aplicarPerfilLocal: async () => {} });
 const LEGACY_CACHE_PREFIX = '@cegonha/perfil:';
 
 function chaveCacheLegado(uid: string) {
@@ -50,6 +57,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
   const [loading, setLoading] = useState(true);
+  const [diretorio,setDiretorio]=useState<AuthContextType['diretorio']>({});
+  useEffect(()=>{
+    setDiretorio({});
+    if(!user||user.uid!==perfil?.id||!perfil.condominioId)return;
+    return onSnapshot(query(collection(db,'diretorioUsuarios'),where('condominioId','==',perfil.condominioId)),snap=>{
+      const mapa:AuthContextType['diretorio']={};
+      snap.docs.forEach(d=>{const v=d.data();mapa[d.id]={nome:String(v.nome||''),tipo:String(v.tipo||''),bloco:v.bloco||'',apartamento:v.apartamento||''};});
+      setDiretorio(mapa);
+    },()=>setDiretorio({}));
+  },[user?.uid,perfil?.id,perfil?.condominioId]);
   const perfilRef = useRef<PerfilUsuario | null>(null);
 
   async function aplicarPerfilLocal(dados: PerfilUsuario) {
@@ -156,10 +173,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email:perfil.email,
     }).catch(() => {});
     sincronizarDiretorioUsuario(perfil).catch(() => {});
-  }, [user?.uid, user?.emailVerified, perfil?.id, perfil?.nome, perfil?.tipo, perfil?.condominioId, perfil?.bloco, perfil?.apartamento, perfil?.cpf, perfil?.telefone, perfil?.email]);
+  }, [user?.uid, user?.emailVerified, perfil?.id, perfil?.nome, perfil?.tipo, perfil?.condominioId, perfil?.bloco, perfil?.apartamento, perfil?.cpf, perfil?.telefone, perfil?.email, perfil?.cep, perfil?.rua, perfil?.numero, perfil?.bairro, perfil?.cidade, perfil?.estado]);
 
 
-  return <AuthContext.Provider value={{ user, perfil, loading, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, perfil, loading, diretorio, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() { return useContext(AuthContext); }
