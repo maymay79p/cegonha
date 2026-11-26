@@ -29,10 +29,10 @@ function familiaPorPeso(style: TextProps['style'], boldText = false) {
 
 function escalaTipografica(style: TextProps['style'], scale: number) {
   const plano = planoTexto(style);
-  const ajuste: TextStyle = {};
-  ajuste.fontSize = tamanhoAcessivel(plano.fontSize,scale);
-  if (typeof plano.lineHeight === 'number') ajuste.lineHeight = Math.round(plano.lineHeight * scale * 10) / 10;
-  return ajuste;
+  return {
+    fontSize: tamanhoAcessivel(plano.fontSize,scale),
+    ...(typeof plano.lineHeight === 'number' ? { lineHeight: Math.round(plano.lineHeight * scale * 10) / 10 } : {}),
+  } satisfies TextStyle;
 }
 
 function ajusteTipografico(style: TextProps['style'], scale = 1) {
@@ -60,7 +60,7 @@ export function AppText({ style, ...props }: TextProps) {
   return <RNText {...props} style={[{ color: colors.text, fontFamily: fonts.regular }, style, escala, { fontFamily }, ajuste]} />;
 }
 
-export const AppTextInput = forwardRef<RNTextInput, TextInputProps>(function AppTextInput(
+export const AppTextInput = forwardRef<React.ComponentRef<typeof RNTextInput>, Omit<TextInputProps, 'ref'>>(function AppTextInput(
   { style, placeholderTextColor, ...props },
   ref
 ) {
