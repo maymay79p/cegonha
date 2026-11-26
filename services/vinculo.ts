@@ -144,6 +144,9 @@ export async function concluirVinculoAprovado({
   if (solicitacao.status !== 'aprovada') throw new Error('A portaria ainda não aprovou esta solicitação.');
 
   const usuarioRef = doc(db, 'usuarios', moradorId);
+  const perfilSnap = await getDoc(usuarioRef);
+  if (!perfilSnap.exists()) throw new Error('Perfil não encontrado.');
+  const dados = perfilSnap.data();
   const batch = writeBatch(db);
   batch.update(usuarioRef, {
     condominioId: solicitacao.condominioId,
@@ -152,6 +155,7 @@ export async function concluirVinculoAprovado({
     vinculoSolicitacaoId: solicitacaoId,
     vinculadoEm: serverTimestamp(),
   });
+  batch.set(doc(db, 'diretorioUsuarios', moradorId), { uid: moradorId, nome: dados.nome, tipo: dados.tipo, condominioId: solicitacao.condominioId, bloco: dados.tipo === 'morador' ? dados.bloco || '' : '', apartamento: dados.tipo === 'morador' ? dados.apartamento || '' : '', atualizadoEm: serverTimestamp() });
   batch.update(solicitacaoRef, {
     status: 'concluida',
     concluidaEm: serverTimestamp(),

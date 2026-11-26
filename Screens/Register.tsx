@@ -278,6 +278,7 @@ export default function Register({ route, navigation }: any) {
     try {
       await reload(user);
       if (!user.emailVerified && !user.providerData.some(p => p.providerId === 'google.com')) return false;
+      await user.getIdToken(true);
       const dados = pendente || await lerPendente(user);
       if (!dados) {
         setAguardandoEmail(false);

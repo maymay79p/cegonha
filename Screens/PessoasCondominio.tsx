@@ -32,18 +32,20 @@ export default function PessoasCondominio({ navigation }: any) {
     }
 
     setLoading(true);
+    setPessoas([]);
     // O diretório contém somente os dados mínimos necessários para identificação
     // dentro do condomínio. CPF, telefone e e-mail permanecem no perfil privado.
     const q = query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', perfil.condominioId));
     return onSnapshot(q, snap => {
-      const lista = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const lista = snap.docs.map(d => ({ ...d.data(), id: d.id })) as any[];
       lista.sort((a, b) => {
         if (a.tipo !== b.tipo) return a.tipo === 'porteiro' ? -1 : 1;
         return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
       });
-      setPessoas(lista.filter(item => item.tipo === 'morador' || item.tipo === 'porteiro'));
+      setPessoas(lista.filter(item => item.condominioId === perfil.condominioId && (item.tipo === 'morador' || item.tipo === 'porteiro')));
       setLoading(false);
     }, (e: any) => {
+      setPessoas([]);
       setLoading(false);
       const codigo = String(e?.code || '');
       Alert.alert('Pessoas do condomínio',codigo.includes('permission-denied')?'O Firestore bloqueou o diretório. Publique as regras mais recentes do Cegonha.':'Não foi possível carregar as pessoas vinculadas ao condomínio.');
@@ -80,7 +82,7 @@ export default function PessoasCondominio({ navigation }: any) {
     <View style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity>
-        <View style={{ flex: 1 }}><Text style={[styles.eyebrow,{color:corDestaque}]}>CONDOMÍNIO</Text><Text style={styles.title}>Pessoas</Text><Text style={styles.subtitle}>{ehPortaria?'Consulte os perfis vinculados ao condomínio.':'Contas atualmente vinculadas ao seu condomínio.'}</Text></View>
+        <View style={{ flex: 1 }}><Text style={[styles.eyebrow,{color:corDestaque}]}>CONDOMÍNIO</Text><Text style={styles.title}>Pessoas</Text></View>
       </View>
 
       <View style={styles.stats}>

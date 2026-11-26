@@ -1,1 +1,32 @@
+# Cegonha
 
+Aplicativo mobile para gestão de encomendas em condomínios, desenvolvido como TCC.
+
+## Funcionalidades
+
+- Morador: acompanhar encomendas, registrar previsões, receber avisos, consultar código de retirada e participar do mural.
+- Portaria: registrar chegadas manualmente ou por OCR, confirmar retiradas, aprovar vínculos e consultar indicadores.
+
+## Tecnologias
+
+React Native, Expo, TypeScript, Firebase Authentication, Cloud Firestore, Cloud Functions e OCR.Space.
+
+## Desenvolvimento
+
+```bash
+npm ci
+npm run setup
+npm run start
+```
+
+Configure o ambiente Firebase conforme [instruções de execução](docs/RODAR_APP.md). Recursos nativos exigem uma development build ou APK. Não compartilhe credenciais privadas.
+
+## Validação
+
+```bash
+npm run typecheck
+npm run test:ocr
+npm run test:busca
+```
+
+Consulte [arquitetura](docs/ARQUITETURA.md), [modelo de dados](docs/MODELO_DE_DADOS.md), [testes](docs/TESTES.md) e [privacidade](docs/PRIVACIDADE.md). Os resultados do CI estão na aba Actions. O reconhecimento de fotos reais precisa ser validado com uma amostra representativa de etiquetas.
