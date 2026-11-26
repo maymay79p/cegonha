@@ -108,7 +108,7 @@ function limparInicioValor(valor = '') {
 
 function detectarRotulo(linha: string, aliases: string[]) {
   const original = linha.trim();
-  const normalizada = semAcento(original).toLowerCase();
+  const normalizada = semAcento(original).toLowerCase().replace(/^dest[1l]natari([oa])/,'destinatari$1').replace(/^remetent[e3]/,'remetente');
   for (const alias of [...aliases].sort((a,b)=>b.length-a.length)) {
     const chave = canon(alias).replace(/\s+/g,'\\s+');
     const match = normalizada.match(new RegExp('^'+chave+'(?=$|[\\s:#=.\\-–—/])'));
@@ -425,7 +425,7 @@ export function calcularCompatibilidadeOCR(dados: DadosEtiquetaOCR, morador: any
   const aptIgual=!!dados.apartamento&&normalizarOCR(dados.apartamento)===normalizarOCR(morador.apartamento||'');
   const cepIgual=!!dados.cep&&somenteDigitosOCR(dados.cep)===somenteDigitosOCR(morador.cep||'');
   // Um nome incompatível não deve ganhar só por morar no mesmo prédio.
-  if(temNome&&nomeScore<0.40)return 0;
+  if(temNome&&nomeScore<0.50)return 0;
   if (dados.nome || nomeScore > 0) partes.push({ valor: nomeScore >= 0.45 ? nomeScore : 0, peso: 0.55 });
   if (dados.bloco) partes.push({ valor: normalizarOCR(dados.bloco) === normalizarOCR(morador.bloco || '') ? 1 : 0, peso: 0.10 });
   if (dados.apartamento) partes.push({ valor: normalizarOCR(dados.apartamento) === normalizarOCR(morador.apartamento || '') ? 1 : 0, peso: 0.35 });

@@ -19,10 +19,17 @@ function tamanhoBase64(base64: string) {
 
 async function prepararImagemOCR(asset: ImagePicker.ImagePickerAsset) {
   const larguraOriginal = asset.width || 1400;
+  const alturaOriginal = asset.height || larguraOriginal;
+  const ladoMaior=Math.max(larguraOriginal,alturaOriginal);
+  const largura=(max:number)=>Math.max(1,Math.round(larguraOriginal*Math.min(1,max/ladoMaior)));
+  // Primeiro preserva letras pequenas; reduz resolução/qualidade apenas
+  // quando necessário para respeitar o limite do serviço gratuito.
   const tentativas = [
-    { width: Math.min(larguraOriginal, 1280), compress: 0.58 },
-    { width: Math.min(larguraOriginal, 1050), compress: 0.48 },
-    { width: Math.min(larguraOriginal, 820), compress: 0.38 },
+    { width: largura(2200), compress: 0.86 },
+    { width: largura(1800), compress: 0.76 },
+    { width: largura(1450), compress: 0.67 },
+    { width: largura(1100), compress: 0.54 },
+    { width: largura(900), compress: 0.44 },
   ];
 
   for (const tentativa of tentativas) {
@@ -44,7 +51,7 @@ async function prepararImagemOCR(asset: ImagePicker.ImagePickerAsset) {
     }
   }
 
-  throw new Error('A foto ficou grande demais para o OCR.Space. Aproxime a câmera da etiqueta e tente novamente.');
+  throw new Error('A foto ficou grande demais. Aproxime a câmera dos dados do destinatário e tente novamente.');
 }
 
 export default function OCR({ navigation }: any) {
@@ -89,7 +96,7 @@ export default function OCR({ navigation }: any) {
   function confirmarDescarte() {
     Alert.alert(
       'Descartar leitura?',
-      'A foto temporária e os dados reconhecidos desta tentativa serão removidos da tela. Nada desta tentativa é salvo no Firestore antes da confirmação da encomenda.',
+      'A foto temporária e os dados reconhecidos desta tentativa serão removidos da tela. Nada desta tentativa fica salvo no Cegonha antes da confirmação da encomenda.',
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Descartar', style: 'destructive', onPress: limparLeitura },
@@ -226,7 +233,7 @@ export default function OCR({ navigation }: any) {
       </TouchableOpacity>
     </View>
     <Text style={styles.condo}>{perfil.condominioNome || 'Condomínio'}</Text>{!!perfil.condominioCodigo&&<Text style={{color:colors.muted,fontSize:13}}>Código: {perfil.condominioCodigo}</Text>}
-    <Text style={styles.help}>Fotografe os dados do destinatário.</Text>
+    <Text style={styles.help}>Fotografe a etiqueta de perto, sem cortar o nome e o endereço do destinatário.</Text>
 
     <View style={styles.privacyCard}>
       <Ionicons name="shield-checkmark-outline" size={19} color={colors.success}/>
@@ -277,9 +284,10 @@ export default function OCR({ navigation }: any) {
         </View>
       </View>}
 
-      <Text style={styles.section}>Moradores mais prováveis — confirme antes de registrar</Text>
-      {resultado.candidatos.map((m:any,index:number)=><TouchableOpacity key={m.id} style={[styles.candidate,index===0&&styles.candidateTop]} onPress={()=>selecionar(m)} disabled={editandoDados}><View style={{flex:1}}><Text style={styles.name}>{m.nome}</Text><Text style={styles.meta}>Bloco {m.bloco || '-'} · Ap. {m.apartamento || '-'}</Text></View><Text style={styles.scoreNumber}>{index===0?'Mais provável · ':''}{Math.round(m.score*100)}%</Text></TouchableOpacity>)}
-      {!resultado.candidatos.length && <Text style={styles.none}>Nenhum morador encontrado. Tente buscar pelo nome.</Text>}
+      <Text style={styles.section}>Sugestões de moradores</Text>
+      {!!resultado.candidatos.length&&<Text style={styles.help}>{resultado.candidatos[0].score<.8||(resultado.candidatos.length>1&&resultado.candidatos[0].score-resultado.candidatos[1].score<.1)?'Os dados não identificam uma pessoa com segurança. Confira o nome e o apartamento.':'Confira o nome e o endereço antes de confirmar. A semelhança não garante a identificação.'}</Text>}
+      {resultado.candidatos.map((m:any,index:number)=><TouchableOpacity key={m.id} style={[styles.candidate,index===0&&styles.candidateTop]} onPress={()=>selecionar(m)} disabled={editandoDados}><View style={{flex:1}}><Text style={styles.name}>{m.nome}</Text><Text style={styles.meta}>Bloco {m.bloco || '-'} · Ap. {m.apartamento || '-'}</Text></View><Text style={styles.scoreNumber}>{Math.round(m.score*100)}% de semelhança</Text></TouchableOpacity>)}
+      {!resultado.candidatos.length && <Text style={styles.none}>Não encontramos dados suficientes de um morador. Confira se a etiqueta mostra o destinatário e busque pelo nome manualmente.</Text>}
       <TouchableOpacity style={[styles.manual,editandoDados&&{opacity:.45}]} onPress={()=>selecionar(undefined)} disabled={editandoDados}><Ionicons name="search-outline" size={18} color={colors.porter}/><Text style={styles.manualText}>Corrigir ou buscar morador manualmente</Text></TouchableOpacity>
       <TouchableOpacity style={[styles.discard,editandoDados&&{opacity:.45}]} onPress={confirmarDescarte} disabled={editandoDados}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.discardText}>Descartar leitura inteira</Text></TouchableOpacity>
     </View>}

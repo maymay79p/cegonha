@@ -129,7 +129,7 @@ export async function recalcularCandidatosOCR(
       fotoPerfil: m.fotoPerfil || '',
       score: calcularCompatibilidadeOCR(dados, {...m,...enderecoPorUid.get(m.id)}, textoBruto),
     }))
-    .filter(c => c.score > 0)
+    .filter(c => c.score >= 0.30)
     .sort((a, b) => b.score - a.score || a.nome.localeCompare(b.nome, 'pt-BR'))
     .slice(0, 5);
 }
@@ -143,7 +143,7 @@ export async function reconhecerEtiqueta(
 
   const texto = await lerTextoOCRSpace(imagemBase64, tipoTexto);
   const dados = extrairDadosEtiqueta(texto);
-  const candidatos = await recalcularCandidatosOCR(dados, condominioId, texto);
+  const candidatos = await recalcularCandidatosOCR(dados, condominioId);
 
   return { texto, ...dados, candidatos, motor: 'ocr-space' };
 }
