@@ -7,7 +7,7 @@ export const CAMPOS_ENDERECO = [
   {chave:'estado',label:'UF',limite:2},
 ] as const;
 export type Endereco = Record<typeof CAMPOS_ENDERECO[number]['chave'],string>;
-export function normalizarEndereco(dados: Partial<Endereco> = {}): Endereco {
+export function normalizarEndereco(dados: Partial<Endereco> | Record<string,unknown> = {}): Endereco {
   return {cep:String(dados.cep||'').replace(/\D/g,'').slice(0,8),rua:String(dados.rua||'').trim().slice(0,120),numero:String(dados.numero||'').trim().slice(0,15),bairro:String(dados.bairro||'').trim().slice(0,80),cidade:String(dados.cidade||'').trim().slice(0,80),estado:String(dados.estado||'').trim().toUpperCase().slice(0,2)};
 }
 export function enderecoValido(dados: Partial<Endereco>) {

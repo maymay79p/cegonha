@@ -45,3 +45,7 @@ Não é necessário habilitar faturamento. As notificações internas funcionam 
 O OCR usa OCR.Space diretamente. A chave pública de demonstração funciona quando o serviço disponibiliza cota; para testes, pode-se configurar uma chave gratuita própria em `.env.local` como `EXPO_PUBLIC_OCR_SPACE_API_KEY`. Essa variável é pública no aplicativo compilado: não use chaves secretas ou pagas. Não há garantia de cota ilimitada.
 
 O código de retirada de novas encomendas está em documento separado com leitura exclusiva do morador. A portaria apresenta o código às regras do Firestore para validar a transição; o código é conhecido na criação por quem registra a encomenda, e as regras não implementam limitação de tentativas. Não equivale a um servidor de produção com controle de abuso. Encomendas antigas mantêm o código original.
+
+### Pessoas e endereços de contas antigas
+
+O diretório operacional é sincronizado no login, cadastro e atualização de perfil. Para recuperar registros antigos de todas as contas vinculadas, consulte [reparar diretório](docs/REPARAR_DIRETORIO.md). Os moradores antigos devem preencher o endereço no Perfil; o endereço completo é separado do diretório e restrito à portaria do próprio condomínio e ao titular.

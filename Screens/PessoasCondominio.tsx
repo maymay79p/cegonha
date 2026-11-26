@@ -42,7 +42,9 @@ export default function PessoasCondominio({ navigation }: any) {
         if (a.tipo !== b.tipo) return a.tipo === 'porteiro' ? -1 : 1;
         return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
       });
-      setPessoas(lista.filter(item => item.condominioId === perfil.condominioId && (item.tipo === 'morador' || item.tipo === 'porteiro')));
+      const vinculados=lista.filter(item=>item.condominioId===perfil.condominioId&&(item.tipo==='morador'||item.tipo==='porteiro'));
+      if(perfil.id&&!vinculados.some(item=>item.id===perfil.id))vinculados.unshift({id:perfil.id,nome:perfil.nome,tipo:perfil.tipo,condominioId:perfil.condominioId,bloco:perfil.bloco||'',apartamento:perfil.apartamento||''});
+      setPessoas(vinculados);
       setLoading(false);
     }, (e: any) => {
       setPessoas([]);
@@ -50,7 +52,7 @@ export default function PessoasCondominio({ navigation }: any) {
       const codigo = String(e?.code || '');
       Alert.alert('Pessoas do condomínio',codigo.includes('permission-denied')?'O Firestore bloqueou o diretório. Publique as regras mais recentes do Cegonha.':'Não foi possível carregar as pessoas vinculadas ao condomínio.');
     });
-  }, [perfil?.condominioId]);
+  }, [perfil?.condominioId,perfil?.id,perfil?.nome,perfil?.tipo,perfil?.bloco,perfil?.apartamento]);
 
   useEffect(()=>{
     if(!ehPortaria||!perfil?.condominioId){setPendenciasPorMorador({});return;}

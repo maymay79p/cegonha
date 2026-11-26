@@ -17,8 +17,6 @@ export function montarTextoBuscaPessoa(item: any) {
   return normalizarBusca([
     item?.nome,
     item?.moradorNome,
-    item?.email,
-    item?.cpf,
     item?.tipo === 'porteiro' ? 'portaria porteiro' : item?.tipo === 'morador' ? 'morador' : '',
     ...campoComAliases(item?.bloco, ['bloco', 'bl']),
     ...campoComAliases(item?.apartamento, ['apartamento', 'apto', 'apt', 'ap', 'unidade']),

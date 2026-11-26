@@ -241,6 +241,15 @@ try {
     atualizadoEm: serverTimestamp(),
   });
 
+  const enderecoRef=doc(db,'enderecosEntrega',moradorUid);
+  const endereco={cep:'96400000',rua:'Rua das Flores',numero:'150',bairro:'Centro',cidade:'Bagé',estado:'RS'};
+  const salvarEndereco=writeBatch(db);
+  salvarEndereco.update(doc(db,'usuarios',moradorUid),endereco);
+  salvarEndereco.set(enderecoRef,{uid:moradorUid,condominioId:CONDOMINIO_ID,...endereco,atualizadoEm:serverTimestamp()});
+  await salvarEndereco.commit();
+  assert.equal((await getDoc(enderecoRef)).data()?.cep,'96400000');
+  await assert.rejects(updateDoc(enderecoRef,{cep:'00000000'}),e=>String(e?.code||'').includes('permission-denied'),'Endereço do índice deve corresponder ao perfil.');
+  await assert.rejects(getDocs(query(collection(db,'enderecosEntrega'),where('condominioId','==',CONDOMINIO_ID))),e=>String(e?.code||'').includes('permission-denied'),'Morador não pode listar endereços.');
   // 6) Diretório mínimo: moradores veem dados operacionais, mas não os perfis privados alheios.
   const consultaPessoas = query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', CONDOMINIO_ID));
   const pessoasComoMorador = await getDocs(consultaPessoas);
@@ -272,6 +281,9 @@ try {
   // 7) Fluxo principal: OCR confirmado -> chegada -> aviso -> código -> retirada.
   await entrar(PORTARIA_EMAIL);
   await assert.rejects(getDoc(doc(db, 'usuarios', moradorUid)), e=>String(e?.code||'').includes('permission-denied'), 'Portaria não pode consultar CPF e perfil privado de outro usuário.');
+
+  assert.equal((await getDocs(query(collection(db,'enderecosEntrega'),where('condominioId','==',CONDOMINIO_ID)))).size,1,'Portaria pode consultar endereços de seu condomínio.');
+  await assert.rejects(updateDoc(enderecoRef,{cep:'00000000'}),e=>String(e?.code||'').includes('permission-denied'),'Portaria não altera o endereço de outro usuário.');
 
   const encomendaInvalidaRef = doc(collection(db, 'encomendas'));
   await assert.rejects(
@@ -540,6 +552,15 @@ try {
     'Portaria de outro condomínio não pode abrir o perfil de um morador alheio.',
   );
 
+  await assert.rejects(getDoc(enderecoRef),e=>String(e?.code||'').includes('permission-denied'),'Portaria de outro condomínio não pode consultar endereço.');
+  await entrar(MORADOR_EMAIL);
+  const renomear=writeBatch(db);
+  renomear.update(doc(db,'usuarios',moradorUid),{nome:'Morador Atualizado'});
+  renomear.update(doc(db,'diretorioUsuarios',moradorUid),{nome:'Morador Atualizado',atualizadoEm:serverTimestamp()});
+  await renomear.commit();
+  await entrar(PORTARIA_EMAIL);
+  assert.equal((await getDoc(doc(db,'diretorioUsuarios',moradorUid))).data()?.nome,'Morador Atualizado');
+  assert.equal((await getDoc(encomendaRef)).data()?.moradorNome,'Morador Teste','Histórico original permanece preservado.');
   console.log('Fluxos de vínculo, pessoas, OCR confirmado, encomenda, notificação, retirada segura, mural, denúncia, banimento e isolamento entre condomínios validados com sucesso.');
 } finally {
   await signOut(auth).catch(() => {});

@@ -102,7 +102,7 @@ export async function salvarCadastroComIdentificadores(params: {
   ]);
   const usuarioRef = doc(db, 'usuarios', params.uid);
   const diretorioRef = doc(db, 'diretorioUsuarios', params.uid);
-  const dadosCompletos = {
+  const dadosCompletos: DadosUsuario = {
     ...params.dadosUsuario,
     email,
     cpf,
@@ -177,7 +177,7 @@ export async function atualizarPerfilComIdentificadores(params: {
       const usuarioSnap = await transaction.get(usuarioRef);
       if (!usuarioSnap.exists()) throw new Error('Perfil não encontrado. Entre novamente e tente outra vez.');
       const atual = usuarioSnap.data() || {};
-      const atualizados = {
+      const atualizados: DadosUsuario = {
         ...atual,
         ...params.dadosUsuario,
         cpf: cpfNovo,

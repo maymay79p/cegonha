@@ -63,4 +63,5 @@ assert.equal(correspondeBusca(encomendaIndex, 'bloco b'), false, 'não deve conf
 
 assert.equal(normalizarBusca('  APÊ 203 / Bloco B  '), 'ape 203 bloco b');
 
-console.log('Busca validada: nome, CPF/e-mail, bloco e apartamento com rótulos, abreviações e sem falsos positivos.');
+assert.equal(correspondeBusca(pessoaIndex,'123.456.789-09'),false,'CPF não integra a consulta de pessoas.');
+console.log('Busca validada: nome, bloco e apartamento com rótulos, abreviações e sem falsos positivos.');
