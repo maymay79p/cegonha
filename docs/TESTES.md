@@ -42,10 +42,10 @@ O Cegonha possui validação automática no GitHub Actions e testes de regras ex
 
 O script `scripts/test-vinculo-emulator.mjs` percorre o fluxo dos dois perfis desde o cadastro/vínculo até chegada e retirada de uma encomenda. O script `scripts/test-comunidade-seguranca-emulator.mjs` adiciona cenários ofensivos e de isolamento.
 
-Comando equivalente ao CI:
+Instale também as dependências do backend (`npm ci --prefix functions`). Comando equivalente ao CI:
 
 ```bash
-npx firebase-tools@latest emulators:exec --only auth,firestore --project demo-cegonha \
+npx firebase-tools@latest emulators:exec --only auth,firestore,functions --project demo-cegonha \
   "node scripts/test-vinculo-emulator.mjs && node scripts/test-comunidade-seguranca-emulator.mjs"
 ```
 

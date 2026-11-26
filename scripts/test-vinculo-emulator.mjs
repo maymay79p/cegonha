@@ -409,46 +409,14 @@ try {
   assert.equal((await getDoc(interacaoRetiradaRef)).data()?.status, 'pendente');
   assert.equal(codigoRetirada, '482731', 'O fluxo de confirmação deve trabalhar com o mesmo código exibido ao morador.');
 
-  const retiradaAvisoMoradorRef = doc(collection(db, 'notificacoes'));
-  const retiradaAuditoriaRef = doc(collection(db, 'auditoria'));
-  const retirada = writeBatch(db);
-  retirada.update(encomendaRef, {
-    status: 'retirada',
-    retiradaEm: serverTimestamp(),
-    retiradaPorId: portariaUid,
-    retiradaPorNome: 'Portaria Teste',
-    retiradaRecebedorNome: 'Morador Teste',
-    codigoRetiradaConfirmado: true,
-  });
-  retirada.update(interacaoRetiradaRef, {
-    status: 'confirmada',
-    confirmadaEm: serverTimestamp(),
-    confirmadaPorId: portariaUid,
-    confirmadaPorNome: 'Portaria Teste',
-  });
-  retirada.set(retiradaAvisoMoradorRef, {
-    destinatarioTipo: 'morador',
-    moradorId: moradorUid,
-    condominioId: CONDOMINIO_ID,
-    encomendaId: encomendaRef.id,
-    referenciaId: encomendaRef.id,
-    mensagem: 'A retirada da sua encomenda foi registrada pela portaria.',
-    tipo: 'retirada',
-    lida: false,
-    criadaEm: serverTimestamp(),
-  });
-  retirada.set(retiradaAuditoriaRef, {
-    encomendaId: encomendaRef.id,
-    condominioId: CONDOMINIO_ID,
-    moradorId: moradorUid,
-    alvoNome: 'Morador Teste',
-    atorId: portariaUid,
-    atorNome: 'Portaria Teste',
-    acao: 'retirada_registrada',
-    codigoRetiradaConfirmado: true,
-    criadoEm: serverTimestamp(),
-  });
-  await retirada.commit();
+  await assert.rejects(updateDoc(encomendaRef,{status:'retirada',codigoRetiradaConfirmado:true,retiradaPorId:portariaUid,retiradaPorNome:'Portaria Teste'}),e=>String(e?.code||'').includes('permission-denied'),'O cliente não pode confirmar retirada diretamente.');
+  const token = await auth.currentUser.getIdToken(true);
+  const confirmar = async codigo => fetch('http://127.0.0.1:5001/'+PROJECT_ID+'/us-central1/confirmarRetiradaSegura',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({data:{encomendaId:encomendaRef.id,codigo,recebedor:'Morador Teste'}})});
+  const incorreto = await confirmar('000000');
+  assert.equal(incorreto.ok,false,'Código incorreto não confirma retirada.');
+  const certo = await confirmar(codigoRetirada);
+  assert.equal(certo.ok,true,await certo.clone().text());
+  assert.equal((await certo.json()).result.ok,true);
 
   await entrar(MORADOR_EMAIL);
   const retiradaFinal = await getDoc(encomendaRef);

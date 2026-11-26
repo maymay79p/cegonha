@@ -35,9 +35,6 @@ jobs:
       - name: Confirmar versão corrigida do gRPC
         run: npm ls @grpc/grpc-js
 
-      - name: Conferir versões esperadas pelo Expo
-        run: npx expo install --check
-
       - name: Validar configuração do Google Sign-In
         run: npm run check:google-auth
 
@@ -50,8 +47,14 @@ jobs:
       - name: Testar pesquisas do aplicativo
         run: npm run test:busca
 
+      - name: Instalar dependências reproduzíveis das Functions
+        run: npm ci --prefix functions --no-audit --no-fund
+
       - name: Validar fluxo completo, vínculo e regras do Firestore
-        run: npx firebase-tools@latest emulators:exec --only auth,firestore --project demo-cegonha "node scripts/test-vinculo-emulator.mjs && node scripts/test-comunidade-seguranca-emulator.mjs"
+        run: npx firebase-tools@latest emulators:exec --only auth,firestore,functions --project demo-cegonha "node scripts/test-vinculo-emulator.mjs && node scripts/test-comunidade-seguranca-emulator.mjs"
+
+      - name: Conferir versões esperadas pelo Expo
+        run: npx expo install --check
 
       - name: Executar Expo Doctor
         run: npx expo-doctor@latest
@@ -83,9 +86,6 @@ jobs:
           name: cegonha-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
-
-      - name: Instalar dependências reproduzíveis das Functions
-        run: npm ci --prefix functions --no-audit --no-fund
 
       - name: Auditar dependências das Functions
         run: npm audit --prefix functions --omit=dev --audit-level=high

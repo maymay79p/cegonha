@@ -10,7 +10,8 @@ import {
   where,
 } from 'firebase/firestore';
 import * as Crypto from 'expo-crypto';
-import { auth, db } from '../firebase';
+import { app, auth, db } from '../firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Encomenda, HistoricoEvento, OCRMeta } from '../types';
 
 const LIMITE_DESCRICAO = 300;
@@ -239,66 +240,12 @@ export async function registrarRetirada(
   codigoRetiradaInformado = '',
   recebedorNome = '',
 ) {
-  if (perfil?.tipo !== 'porteiro') throw new Error('Apenas a portaria pode registrar retiradas.');
-  if (!perfil?.condominioId || encomenda.condominioId !== perfil.condominioId) throw new Error('Esta encomenda não pertence ao condomínio da portaria.');
-
-  const encomendaRef = doc(db, 'encomendas', encomenda.id);
-  const notificacaoRef = doc(collection(db, 'notificacoes'));
-  const auditoriaRef = doc(collection(db, 'auditoria'));
-  const nomePorteiro = textoSeguro(perfil?.nome).trim();
-  const porteiroId = textoSeguro(perfil?.id || auth.currentUser?.uid).trim();
-  const codigoInformado = textoSeguro(codigoRetiradaInformado).replace(/\D/g, '').slice(0, 6);
-  const recebedor = textoSeguro(recebedorNome).trim().slice(0, LIMITE_RECEBEDOR);
-
-  return runTransaction(db, async transaction => {
-    const snap = await transaction.get(encomendaRef);
-    if (!snap.exists()) throw new Error('Encomenda não encontrada.');
-    const atual = { id: snap.id, ...snap.data() } as any;
-    if (atual.condominioId !== perfil.condominioId) throw new Error('Esta encomenda não pertence ao condomínio da portaria.');
-    if (atual.status !== 'pendente') return false;
-
-    const codigoEsperado = textoSeguro(atual.codigoRetirada).replace(/\D/g, '');
-    if (codigoEsperado) {
-      if (codigoInformado.length !== 6) throw new Error('Digite o código de retirada de 6 dígitos apresentado pelo morador.');
-      if (codigoInformado !== codigoEsperado) throw new Error('Código de retirada incorreto. Confira os 6 dígitos com o morador.');
-    }
-
-    const observacao = recebedor ? `Entregue a: ${recebedor}` : undefined;
-    const ev = evento('retirada', 'Retirada registrada', porteiroId, nomePorteiro, observacao);
-    transaction.update(encomendaRef, {
-      status: 'retirada',
-      retiradaEm: serverTimestamp(),
-      retiradaPorId: porteiroId,
-      retiradaPorNome: nomePorteiro,
-      retiradaRecebedorNome: recebedor,
-      codigoRetiradaConfirmado: !!codigoEsperado,
-      historico: arrayUnion(ev),
-    });
-    transaction.set(notificacaoRef, {
-      destinatarioTipo: 'morador',
-      moradorId: textoSeguro(atual.moradorId),
-      condominioId: textoSeguro(atual.condominioId),
-      encomendaId: atual.id,
-      referenciaId: atual.id,
-      mensagem: `A retirada da sua encomenda foi registrada pela portaria${recebedor ? ` para ${recebedor}` : ''}.`,
-      tipo: 'retirada',
-      lida: false,
-      criadaEm: serverTimestamp(),
-    });
-    transaction.set(auditoriaRef, {
-      encomendaId: atual.id,
-      condominioId: textoSeguro(atual.condominioId),
-      moradorId: textoSeguro(atual.moradorId),
-      alvoNome: textoSeguro(atual.moradorNome),
-      atorId: porteiroId,
-      atorNome: nomePorteiro,
-      acao: 'retirada_registrada',
-      detalhe: recebedor ? `Retirada confirmada para ${recebedor}` : 'Retirada confirmada pela portaria',
-      codigoRetiradaConfirmado: !!codigoEsperado,
-      criadoEm: serverTimestamp(),
-    });
-    return true;
-  });
+  if (perfil?.tipo !== 'porteiro' || !perfil.condominioId || encomenda.condominioId !== perfil.condominioId) {
+    throw new Error('Somente a portaria do condomínio pode confirmar a retirada.');
+  }
+  const confirmar = httpsCallable<{encomendaId:string;codigo:string;recebedor:string},{ok:boolean}>(getFunctions(app),'confirmarRetiradaSegura');
+  const resultado = await confirmar({encomendaId:encomenda.id,codigo:codigoRetiradaInformado.replace(/\D/g,''),recebedor:recebedorNome.trim().slice(0,LIMITE_RECEBEDOR)});
+  return resultado.data.ok;
 }
 
 export async function enviarLembreteAtrasado(encomenda: Encomenda, perfil: any) {

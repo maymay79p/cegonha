@@ -352,3 +352,35 @@ exports.excluirMinhaConta = onCall({ timeoutSeconds: 300, memory: '512MiB' }, as
   logger.info('Conta excluída e registros operacionais anonimizados.', { uid, tipo:perfil.tipo || 'desconhecido' });
   return { ok:true };
 });
+
+
+// Confirmação privilegiada: o cliente não pode gravar a transição de status.
+exports.confirmarRetiradaSegura = onCall(async request => {
+  const uid = request.auth?.uid;
+  if (!uid || request.auth.token.email_verified !== true) throw new HttpsError('unauthenticated','Confirme o e-mail e entre novamente.');
+  const {encomendaId,codigo,recebedor=''} = request.data || {};
+  if (typeof encomendaId !== 'string' || !encomendaId || encomendaId.includes('/') || encomendaId.length>150 || typeof codigo !== 'string' || !/^\d{6}$/.test(codigo) || typeof recebedor !== 'string' || recebedor.length>120) {
+    throw new HttpsError('invalid-argument','Informe o código de retirada de seis dígitos.');
+  }
+  const ref = db.collection('encomendas').doc(encomendaId);
+  const perfilRef = db.collection('usuarios').doc(uid);
+  const aviso = db.collection('notificacoes').doc('retirada_'+encomendaId);
+  const auditoria = db.collection('auditoria').doc('retirada_'+encomendaId);
+  const interacao = ref.collection('interacoes').doc('retirada');
+  const ok = await db.runTransaction(async tx=>{
+    const [p,e,i] = await Promise.all([tx.get(perfilRef),tx.get(ref),tx.get(interacao)]);
+    const perfil=p.data(), encomenda=e.data();
+    if (!perfil || perfil.tipo!=='porteiro' || !perfil.condominioId || !encomenda || encomenda.condominioId!==perfil.condominioId) throw new HttpsError('permission-denied','Encomenda indisponível.');
+    if (encomenda.status!=='pendente') return false;
+    if (encomenda.codigoRetirada !== codigo) throw new HttpsError('failed-precondition','Código de retirada incorreto.');
+    const nome=String(perfil.nome||'');
+    const destino=recebedor.trim();
+    const evento={tipo:'retirada',titulo:'Retirada registrada',data:new Date().toISOString(),atorId:uid,atorNome:nome,...(destino?{observacao:'Entregue a: '+destino}:{})};
+    tx.update(ref,{status:'retirada',retiradaEm:FieldValue.serverTimestamp(),retiradaPorId:uid,retiradaPorNome:nome,retiradaRecebedorNome:destino,codigoRetiradaConfirmado:true,historico:FieldValue.arrayUnion(evento)});
+    if(i.exists && i.data().status==='pendente') tx.update(interacao,{status:'confirmada',confirmadaEm:FieldValue.serverTimestamp(),confirmadaPorId:uid,confirmadaPorNome:nome});
+    tx.set(aviso,{destinatarioTipo:'morador',moradorId:encomenda.moradorId,condominioId:encomenda.condominioId,encomendaId,referenciaId:encomendaId,mensagem:'A retirada da sua encomenda foi registrada pela portaria'+(destino?' para '+destino:'')+'.',tipo:'retirada',lida:false,criadaEm:FieldValue.serverTimestamp()});
+    tx.set(auditoria,{encomendaId,condominioId:encomenda.condominioId,moradorId:encomenda.moradorId,alvoNome:String(encomenda.moradorNome||''),atorId:uid,atorNome:nome,acao:'retirada_registrada',detalhe:'Retirada confirmada pela portaria',codigoRetiradaConfirmado:true,criadoEm:FieldValue.serverTimestamp()});
+    return true;
+  });
+  return {ok};
+});

@@ -406,11 +406,10 @@ service cloud.firestore {
         && request.resource.data.recebidaEm == resource.data.recebidaEm
         && request.resource.data.origem == resource.data.origem
         && request.resource.data.descricao == resource.data.descricao
-        && request.resource.data.status in ['pendente','retirada']
-        && !(resource.data.status == 'retirada' && request.resource.data.status != 'retirada')
+        && resource.data.status == 'pendente'
+        && request.resource.data.status == resource.data.status
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'moradorNotificadoEm','historico','lembrete3dEnviado','status','retiradaEm',
-          'retiradaPorId','retiradaPorNome','retiradaRecebedorNome','codigoRetiradaConfirmado'
+          'moradorNotificadoEm','historico','lembrete3dEnviado'
         ])
         && request.resource.data.get('retiradaRecebedorNome', '') is string
         && request.resource.data.get('retiradaRecebedorNome', '').size() <= 120

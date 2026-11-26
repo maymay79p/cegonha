@@ -30,3 +30,7 @@ npm run test:busca
 ```
 
 Consulte [arquitetura](docs/ARQUITETURA.md), [modelo de dados](docs/MODELO_DE_DADOS.md), [testes](docs/TESTES.md) e [privacidade](docs/PRIVACIDADE.md). Os resultados do CI estão na aba Actions. O reconhecimento de fotos reais precisa ser validado com uma amostra representativa de etiquetas.
+
+### Atualização do backend
+
+A confirmação de retirada usa a Cloud Function `confirmarRetiradaSegura`. Publique regras e funções juntas (`npm run firebase:deploy:prod`) antes de utilizar a versão atualizada em produção.
