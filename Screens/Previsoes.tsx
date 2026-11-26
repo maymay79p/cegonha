@@ -22,7 +22,6 @@ export default function Previsoes() {
   const [rastreio, setRastreio] = useState('');
   const [transportadora, setTransportadora] = useState('');
   const [previsao, setPrevisao] = useState('');
-  const [atrasada, setAtrasada] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -37,11 +36,11 @@ export default function Previsoes() {
   }, [user?.uid]);
 
   function limparFormulario() {
-    setDescricao(''); setRastreio(''); setTransportadora(''); setPrevisao(''); setAtrasada(false); setEditandoId(null);
+    setDescricao(''); setRastreio(''); setTransportadora(''); setPrevisao(''); setEditandoId(null);
   }
 
   function editar(item: any) {
-    setEditandoId(item.id); setDescricao(item.descricao || ''); setRastreio(item.codigoRastreio || ''); setTransportadora(item.transportadora || ''); setPrevisao(item.previsao || ''); setAtrasada(!!item.atrasada);
+    setEditandoId(item.id); setDescricao(item.descricao || ''); setRastreio(item.codigoRastreio || ''); setTransportadora(item.transportadora || ''); setPrevisao(item.previsao || '');
   }
 
   async function salvar() {
@@ -53,14 +52,14 @@ export default function Previsoes() {
     try {
       setLoading(true);
       const estavaEditando = !!editandoId;
-      const dados = { descricao: descricaoLimpa, codigoRastreio: rastreio.trim(), transportadora: transportadora.trim(), previsao: previsao.trim(), atrasada, atualizadoEm: serverTimestamp() };
+      const dados = { descricao: descricaoLimpa, codigoRastreio: rastreio.trim(), transportadora: transportadora.trim(), previsao: previsao.trim(), atualizadoEm: serverTimestamp() };
       if (editandoId) {
         await updateDoc(doc(db, 'previsoes', editandoId), dados);
       } else {
         const previsaoRef = doc(collection(db, 'previsoes'));
         const notificacaoRef = doc(collection(db, 'notificacoes'));
         const batch = writeBatch(db);
-        batch.set(previsaoRef, { moradorId: user.uid, condominioId: perfil.condominioId, ...dados, criadaEm: serverTimestamp() });
+        batch.set(previsaoRef, { moradorId: user.uid, condominioId: perfil.condominioId, ...dados, atrasada:false, criadaEm: serverTimestamp() });
         batch.set(notificacaoRef, {
           destinatarioTipo: 'porteiro',
           condominioId: perfil.condominioId,
@@ -103,7 +102,6 @@ export default function Previsoes() {
       <TextInput style={styles.input} placeholder="Código de rastreio" value={rastreio} onChangeText={setRastreio} returnKeyType="next" />
       <TextInput style={styles.input} placeholder="Transportadora" value={transportadora} onChangeText={setTransportadora} returnKeyType="next" />
       <TextInput style={styles.input} placeholder="Previsão de chegada" value={previsao} onChangeText={setPrevisao} returnKeyType="done" onSubmitEditing={salvar} />
-      <TouchableOpacity style={styles.checkRow} onPress={()=>setAtrasada(v=>!v)}><Ionicons name={atrasada?'checkbox':'square-outline'} size={22} color={atrasada?colors.accent:colors.muted}/><Text style={styles.checkText}>Marcar como atrasada</Text></TouchableOpacity>
       <TouchableOpacity style={[styles.button,(loading||!perfil?.condominioId)&&styles.disabled]} onPress={salvar} disabled={loading||!perfil?.condominioId}><Text style={styles.buttonText}>{loading?'Salvando...':editandoId?'Salvar alterações':'Adicionar entrega'}</Text><Ionicons name={editandoId?'checkmark':'arrow-forward'} size={18} color={corSobreFundo(colors.accent)}/></TouchableOpacity>
       {editandoId&&<TouchableOpacity style={styles.cancelEdit} onPress={limparFormulario}><Text style={styles.cancelEditText}>Cancelar edição</Text></TouchableOpacity>}
     </View>
@@ -120,5 +118,5 @@ export default function Previsoes() {
 }
 
 function makeStyles(colors:ThemeColors){return StyleSheet.create({
-  summary:{flexDirection:'row',alignItems:'center',gap:12,padding:15,marginBottom:15,backgroundColor:colors.accentSoft,borderRadius:radius.large,borderWidth:1,borderColor:colors.border},summaryIcon:{width:48,height:48,borderRadius:24,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'},summaryNumber:{fontSize:21,fontWeight:'700',color:colors.text},summaryLabel:{fontSize:13,color:colors.muted,marginTop:2},formHeading:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:12},formTitle:{fontSize:20,fontWeight:'700',color:colors.text},container:{paddingHorizontal:20,paddingTop:22,paddingBottom:140,backgroundColor:colors.background},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:2,color:colors.accent},title:{fontSize:34,fontWeight:'700',color:colors.text,marginTop:4},help:{fontSize:16,color:colors.muted,marginTop:4,marginBottom:16,lineHeight:21},warningBox:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surfaceSoft,borderRadius:radius.medium,padding:12,borderWidth:1,borderColor:colors.border,marginBottom:12},warningText:{flex:1,fontSize:14,lineHeight:19,color:colors.muted},formCard:{backgroundColor:colors.surface,borderRadius:radius.large,padding:16,borderWidth:1,borderColor:colors.border,},editBanner:{flexDirection:'row',alignItems:'center',gap:7,backgroundColor:colors.accentSoft,padding:10,borderRadius:radius.small,marginBottom:10},editText:{fontWeight:'700',color:colors.accent},input:{backgroundColor:colors.surfaceSoft,borderWidth:1,borderColor:colors.border,borderRadius:radius.medium,paddingHorizontal:15,paddingVertical:13,marginBottom:10},checkRow:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:5,marginBottom:10},checkText:{fontSize:16,fontWeight:'600'},button:{backgroundColor:colors.accent,padding:14,borderRadius:radius.pill,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},buttonText:{color:corSobreFundo(colors.accent),fontSize:17,fontWeight:'700'},cancelEdit:{alignItems:'center',paddingTop:12},cancelEditText:{fontWeight:'700',color:colors.muted},expectedCard:{marginTop:14},sectionRow:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:12},countBadge:{minWidth:28,paddingHorizontal:9,paddingVertical:5,borderRadius:radius.pill,backgroundColor:colors.accentSoft,alignItems:'center'},count:{fontSize:14,color:colors.accent,fontWeight:'700'},card:{backgroundColor:colors.surfaceSoft,padding:12,borderRadius:radius.medium,marginTop:7,borderWidth:1,borderColor:colors.border,flexDirection:'row',gap:11},cardIcon:{width:38,height:38,borderRadius:19,backgroundColor:colors.accentSoft,alignItems:'center',justifyContent:'center'},cardCopy:{flex:1},name:{fontWeight:'700',fontSize:18},meta:{fontSize:14,color:colors.muted,marginTop:1},late:{color:colors.danger,fontWeight:'700',marginTop:4},cardActions:{justifyContent:'center',gap:8},iconButton:{width:36,height:36,borderRadius:18,backgroundColor:colors.surfaceSoft,alignItems:'center',justifyContent:'center'},disabled:{opacity:0.55}
+  summary:{flexDirection:'row',alignItems:'center',gap:12,padding:15,marginBottom:15,backgroundColor:colors.accentSoft,borderRadius:radius.large,borderWidth:1,borderColor:colors.border},summaryIcon:{width:48,height:48,borderRadius:24,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'},summaryNumber:{fontSize:21,fontWeight:'700',color:colors.text},summaryLabel:{fontSize:13,color:colors.muted,marginTop:2},formHeading:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:12},formTitle:{fontSize:20,fontWeight:'700',color:colors.text},container:{paddingHorizontal:20,paddingTop:22,paddingBottom:140,backgroundColor:colors.background},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:2,color:colors.accent},title:{fontSize:34,fontWeight:'700',color:colors.text,marginTop:4},help:{fontSize:16,color:colors.muted,marginTop:4,marginBottom:16,lineHeight:21},warningBox:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surfaceSoft,borderRadius:radius.medium,padding:12,borderWidth:1,borderColor:colors.border,marginBottom:12},warningText:{flex:1,fontSize:14,lineHeight:19,color:colors.muted},formCard:{backgroundColor:colors.surface,borderRadius:radius.large,padding:16,borderWidth:1,borderColor:colors.border,},editBanner:{flexDirection:'row',alignItems:'center',gap:7,backgroundColor:colors.accentSoft,padding:10,borderRadius:radius.small,marginBottom:10},editText:{fontWeight:'700',color:colors.accent},input:{backgroundColor:colors.surfaceSoft,borderWidth:1,borderColor:colors.border,borderRadius:radius.medium,paddingHorizontal:15,paddingVertical:13,marginBottom:10},button:{backgroundColor:colors.accent,padding:14,borderRadius:radius.pill,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},buttonText:{color:corSobreFundo(colors.accent),fontSize:17,fontWeight:'700'},cancelEdit:{alignItems:'center',paddingTop:12},cancelEditText:{fontWeight:'700',color:colors.muted},expectedCard:{marginTop:14},sectionRow:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:12},countBadge:{minWidth:28,paddingHorizontal:9,paddingVertical:5,borderRadius:radius.pill,backgroundColor:colors.accentSoft,alignItems:'center'},count:{fontSize:14,color:colors.accent,fontWeight:'700'},card:{backgroundColor:colors.surfaceSoft,padding:12,borderRadius:radius.medium,marginTop:7,borderWidth:1,borderColor:colors.border,flexDirection:'row',gap:11},cardIcon:{width:38,height:38,borderRadius:19,backgroundColor:colors.accentSoft,alignItems:'center',justifyContent:'center'},cardCopy:{flex:1},name:{fontWeight:'700',fontSize:18},meta:{fontSize:14,color:colors.muted,marginTop:1},late:{color:colors.danger,fontWeight:'700',marginTop:4},cardActions:{justifyContent:'center',gap:8},iconButton:{width:36,height:36,borderRadius:18,backgroundColor:colors.surfaceSoft,alignItems:'center',justifyContent:'center'},disabled:{opacity:0.55}
 });}
