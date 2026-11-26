@@ -50,6 +50,9 @@ jobs:
       - name: Testar cálculo e formatação dos relatórios
         run: npm run test:relatorios
 
+      - name: Testar regras de acessibilidade
+        run: npm run test:acessibilidade
+
       - name: Instalar dependências reproduzíveis das Functions
         run: npm ci --prefix functions --no-audit --no-fund
 

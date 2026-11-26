@@ -1,3 +1,4 @@
+import { duracaoAviso, corSobreFundo } from '../utils/acessibilidade';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert as RNAlert, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -63,7 +64,7 @@ function inferTone(title = '', message = ''): FeedbackTone {
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
-  const { reduceMotion, enhancedVisualFeedback, announce, vibrate } = useAccessibility();
+  const { movimentoReduzido, enhancedVisualFeedback, announce, vibrate } = useAccessibility();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toast, setToast] = useState<ToastState>(null);
@@ -79,6 +80,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     announce(`${title}. ${message}`.trim());
     if (tone === 'danger') vibrate('error');
     else if (tone === 'warning') vibrate('warning');
+    else if (tone === 'success') vibrate('success');
   }, [announce, vibrate]);
 
   const notify = useCallback((message: string, options?: { title?: string; tone?: FeedbackTone; durationMs?: number }) => {
@@ -91,7 +93,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     else if (tone === 'danger') vibrate('error');
     else if (tone === 'warning') vibrate('warning');
     const base = options?.durationMs ?? 2800;
-    const duration = enhancedVisualFeedback ? Math.max(base, 4200) : base;
+    const duration = duracaoAviso(base,enhancedVisualFeedback);
     toastTimer.current = setTimeout(() => setToast(atual => atual?.id === id ? null : atual), duration);
   }, [announce, vibrate, enhancedVisualFeedback]);
 
@@ -137,6 +139,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     {!!toast && <View pointerEvents="box-none" style={styles.toastLayer}>
       <Pressable
         accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
         onPress={() => setToast(null)}
         style={[styles.toast, enhancedVisualFeedback && styles.toastEnhanced]}
       >
@@ -151,13 +154,13 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       </Pressable>
     </View>}
 
-    <Modal transparent visible={!!dialog} animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={dismiss} statusBarTranslucent>
+    <Modal transparent visible={!!dialog} animationType={movimentoReduzido ? 'none' : 'fade'} onRequestClose={dismiss} statusBarTranslucent>
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => {
           const cancelavel = dialog?.actions?.some(a => a.style === 'cancel');
           if (cancelavel) dismiss();
         }}/>
-        {!!dialog && <View style={styles.dialog} accessibilityRole="alert">
+        {!!dialog && <View style={styles.dialog} accessibilityViewIsModal>
           <View style={[styles.dialogIcon,{backgroundColor:`${toneColor(colors,dialog.tone)}1F`}]}>
             <Ionicons name={ICONS[dialog.tone]} size={27} color={toneColor(colors,dialog.tone)}/>
           </View>
@@ -207,7 +210,7 @@ function makeStyles(colors: ThemeColors) {
     actionSecondary:{backgroundColor:colors.surfaceSoft,borderWidth:1,borderColor:colors.border},
     actionDanger:{backgroundColor:`${colors.danger}18`,borderWidth:1,borderColor:colors.danger},
     actionText:{fontSize:15,fontWeight:'700',color:colors.text},
-    actionPrimaryText:{color:'#fff'},
+    actionPrimaryText:{color:corSobreFundo(colors.accent)},
     actionSecondaryText:{color:colors.text},
     actionDangerText:{color:colors.danger},
   });

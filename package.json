@@ -20,7 +20,7 @@
     "build:final:android": "npx eas-cli@latest build --profile preview -p android --clear-cache",
     "check:expo-go": "node scripts/check-expo-go.js",
     "check:versions": "npx expo install --check",
-    "check": "npm run check:versions && npm run check:google-auth && npm run typecheck && npm run test:ocr && npm run test:busca && npm run test:relatorios && npm run check:expo-go && npx expo-doctor@latest",
+    "check": "npm run check:versions && npm run check:google-auth && npm run typecheck && npm run test:ocr && npm run test:busca && npm run test:relatorios && npm run test:acessibilidade && npm run check:expo-go && npx expo-doctor@latest",
     "doctor": "npx expo-doctor@latest",
     "typecheck": "tsc --noEmit",
     "test:ocr": "node scripts/test-ocr-parser.mjs",
@@ -33,7 +33,8 @@
     "firebase:deploy:prod": "npm run firebase:rules",
     "firebase:deploy:push": "node -e \"console.log('Push remoto exige backend e não está ativo no modo Spark.')\"",
     "check:google-auth": "node scripts/check-google-auth.mjs",
-    "test:relatorios": "node scripts/test-relatorios.mjs"
+    "test:relatorios": "node scripts/test-relatorios.mjs",
+    "test:acessibilidade": "node scripts/test-acessibilidade.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/eb-garamond": "^0.4.3",

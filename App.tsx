@@ -38,12 +38,13 @@ import Condominio from './Screens/Condominio';
 import CodigoCondominio from './Screens/CodigoCondominio';
 import { RootStackParamList } from './types';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { AccessibilityProvider } from './context/AccessibilityContext';
+import { AccessibilityProvider, useAccessibility } from './context/AccessibilityContext';
 import { FeedbackProvider } from './context/FeedbackContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { useTabBadges } from './hooks/useTabBadges';
 import { AppText } from './components/AppText';
 import { fonts, shadow, ThemeColors } from './theme';
+import { corSobreFundo,tamanhoAcessivel } from './utils/acessibilidade';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const MoradorTab = createBottomTabNavigator();
@@ -82,13 +83,13 @@ function FloatingTabIcon({ routeName, focused, color, porter = false }: any) {
   );
 }
 
-function tabBarStyle(bottom: number, colors: ThemeColors) {
+function tabBarStyle(bottom: number, colors: ThemeColors, scale:number) {
   return {
     position: 'absolute' as const,
     left: 10,
     right: 10,
     bottom: Math.max(bottom, 8) + 8,
-    height: 70,
+    height: Math.round(70+18*(scale-1)),
     paddingTop: 7,
     paddingBottom: 7,
     backgroundColor: colors.surface,
@@ -104,7 +105,7 @@ function badgeOptions(count: number, color: string) {
     tabBarBadge: count > 99 ? '99+' : count,
     tabBarBadgeStyle: {
       backgroundColor: color,
-      color: '#fff',
+      color: corSobreFundo(color),
       fontFamily: fonts.semiBold,
       fontSize: 10,
       minWidth: 18,
@@ -116,6 +117,7 @@ function badgeOptions(count: number, color: string) {
 }
 
 function MoradorTabs() {
+  const {fontScale,boldText}=useAccessibility();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { avisosNaoLidos, muralNovos } = useTabBadges();
@@ -129,8 +131,8 @@ function MoradorTabs() {
       tabBarIcon: ({ focused, color }) => <FloatingTabIcon routeName={route.name} focused={focused} color={color} />,
       tabBarActiveTintColor: colors.accent,
       tabBarInactiveTintColor: colors.muted,
-      tabBarStyle: tabBarStyle(insets.bottom, colors),
-      tabBarLabelStyle: { fontFamily: fonts.semiBold, fontSize: 10, marginTop: -2 },
+      tabBarStyle: tabBarStyle(insets.bottom, colors,fontScale),
+      tabBarLabelStyle: { fontFamily: boldText?fonts.bold:fonts.semiBold, fontSize: tamanhoAcessivel(10,fontScale), marginTop: -2 },
       tabBarItemStyle: { borderRadius: 24 },
     })}>
       <MoradorTab.Screen name="Inicio" component={MoradorHome} options={{ title: 'Início' }} />
@@ -144,6 +146,7 @@ function MoradorTabs() {
 }
 
 function PorteiroTabs() {
+  const {fontScale,boldText}=useAccessibility();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { avisosNaoLidos, muralNovos } = useTabBadges();
@@ -157,8 +160,8 @@ function PorteiroTabs() {
       tabBarIcon: ({ focused, color }) => <FloatingTabIcon routeName={route.name} focused={focused} color={color} porter />,
       tabBarActiveTintColor: colors.porter,
       tabBarInactiveTintColor: colors.muted,
-      tabBarStyle: tabBarStyle(insets.bottom, colors),
-      tabBarLabelStyle: { fontFamily: fonts.semiBold, fontSize: 10, marginTop: -2 },
+      tabBarStyle: tabBarStyle(insets.bottom, colors,fontScale),
+      tabBarLabelStyle: { fontFamily: boldText?fonts.bold:fonts.semiBold, fontSize: tamanhoAcessivel(10,fontScale), marginTop: -2 },
       tabBarItemStyle: { borderRadius: 24 },
     })}>
       <PorteiroTab.Screen name="Painel" component={PorteiroHome} options={{ title: 'Painel' }} />
@@ -180,6 +183,7 @@ function AreaAutenticada() {
 
 function RootNavigator() {
   const { user, perfil, loading } = useAuth();
+  const {movimentoReduzido}=useAccessibility();
   const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const themedStyles = useMemo(() => makeStyles(colors), [colors]);
@@ -188,9 +192,10 @@ function RootNavigator() {
     return <View style={themedStyles.loading}><ActivityIndicator size="large" color={colors.accent} /><AppText style={themedStyles.loadingText}>Abrindo sua conta...</AppText></View>;
   }
 
-  const noHeader = { headerShown: false, contentStyle: { backgroundColor: colors.background } };
-  const stackSafe20 = { headerShown: false, contentStyle: { backgroundColor: colors.background, paddingTop: insets.top + 2 } };
-  const stackSafe22 = { headerShown: false, contentStyle: { backgroundColor: colors.background, paddingTop: insets.top } };
+  const animation = movimentoReduzido ? 'none' as const : 'default' as const;
+  const noHeader = { animation,headerShown: false, contentStyle: { backgroundColor: colors.background } };
+  const stackSafe20 = { animation,headerShown: false, contentStyle: { backgroundColor: colors.background, paddingTop: insets.top + 2 } };
+  const stackSafe22 = { animation,headerShown: false, contentStyle: { backgroundColor: colors.background, paddingTop: insets.top } };
   const navigationTheme = {
     ...NavigationDefaultTheme,
     dark,
@@ -241,12 +246,13 @@ function RootNavigator() {
 }
 
 function AppWithFonts() {
+  const {loaded}=useAccessibility();
   const { colors } = useTheme();
   const themedStyles = useMemo(() => makeStyles(colors), [colors]);
   const [fontsLoaded] = useFonts({ EBGaramond_400Regular, EBGaramond_500Medium, EBGaramond_600SemiBold, EBGaramond_700Bold });
   const [onboarding, setOnboarding] = useState<boolean | null>(null);
   useEffect(() => { AsyncStorage.getItem(ONBOARDING_KEY).then(v => setOnboarding(v === 'ok')).catch(() => setOnboarding(false)); }, []);
-  if (!fontsLoaded || onboarding === null) return <View style={themedStyles.loading}><ActivityIndicator size="large" color={colors.accent} /></View>;
+  if (!loaded || !fontsLoaded || onboarding === null) return <View style={themedStyles.loading}><ActivityIndicator size="large" color={colors.accent} /></View>;
   if (!onboarding) return <Onboarding onFinish={async () => { await AsyncStorage.setItem(ONBOARDING_KEY, 'ok'); setOnboarding(true); }} />;
   return <AuthProvider><RootNavigator /></AuthProvider>;
 }

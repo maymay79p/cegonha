@@ -561,6 +561,12 @@ try {
   await entrar(PORTARIA_EMAIL);
   assert.equal((await getDoc(doc(db,'diretorioUsuarios',moradorUid))).data()?.nome,'Morador Atualizado');
   assert.equal((await getDoc(encomendaRef)).data()?.moradorNome,'Morador Teste','Histórico original permanece preservado.');
+  // Restaura a fixture compartilhada para os testes seguintes de comunidade.
+  await entrar(MORADOR_EMAIL);
+  const restaurar=writeBatch(db);
+  restaurar.update(doc(db,'usuarios',moradorUid),{nome:'Morador Teste'});
+  restaurar.update(doc(db,'diretorioUsuarios',moradorUid),{nome:'Morador Teste',atualizadoEm:serverTimestamp()});
+  await restaurar.commit();
   console.log('Fluxos de vínculo, pessoas, OCR confirmado, encomenda, notificação, retirada segura, mural, denúncia, banimento e isolamento entre condomínios validados com sucesso.');
 } finally {
   await signOut(auth).catch(() => {});

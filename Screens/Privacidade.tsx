@@ -1,3 +1,4 @@
+import { useAccessibility } from '../context/AccessibilityContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { EmailAuthProvider, reauthenticateWithCredential, reload, sendEmailVerification, updatePassword } from 'firebase/auth';
@@ -17,6 +18,7 @@ function Bloco({ icon, title, children, colors, styles, iconColor }: any) {
 }
 
 export default function Privacidade({ navigation }: any) {
+  const {movimentoReduzido}=useAccessibility();
   const { user, perfil } = useAuth();
   const { colors } = useTheme();
   const ehPortaria=perfil?.tipo==='porteiro';
@@ -136,7 +138,7 @@ export default function Privacidade({ navigation }: any) {
       </View>}
     </ScrollView>
 
-    <Modal visible={modalSenha} transparent animationType="fade" onRequestClose={()=>!processando&&setModalSenha(false)}>
+    <Modal visible={modalSenha} transparent animationType={movimentoReduzido?'none':'fade'} onRequestClose={()=>!processando&&setModalSenha(false)}>
       <View style={styles.modalBackdrop}><View style={styles.modalCard}>
         <View style={styles.modalTop}><View style={{flex:1}}><Text style={styles.modalTitle}>Alterar senha</Text><Text style={styles.modalHelp}>Confirme sua senha atual e escolha uma nova senha com pelo menos 6 caracteres.</Text></View><TouchableOpacity onPress={()=>setModalSenha(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         <TextInput style={styles.input} placeholder="Senha atual" secureTextEntry value={senhaAtual} onChangeText={setSenhaAtual}/>
@@ -146,7 +148,7 @@ export default function Privacidade({ navigation }: any) {
       </View></View>
     </Modal>
 
-    <Modal visible={modalExcluir} transparent animationType="fade" onRequestClose={()=>!processando&&setModalExcluir(false)}>
+    <Modal visible={modalExcluir} transparent animationType={movimentoReduzido?'none':'fade'} onRequestClose={()=>!processando&&setModalExcluir(false)}>
       <View style={styles.modalBackdrop}><View style={styles.modalCard}>
         <View style={styles.modalTop}><View style={{flex:1}}><Text style={[styles.modalTitle,{color:colors.danger}]}>Excluir conta</Text><Text style={styles.modalHelp}>Digite EXCLUIR para registrar o pedido. A exclusão será processada manualmente. {usaSenha?'Também informe sua senha atual.':'Se o login estiver antigo, será necessário sair e entrar novamente antes de confirmar.'}</Text></View><TouchableOpacity onPress={()=>setModalExcluir(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         <TextInput style={styles.input} placeholder="Digite EXCLUIR" autoCapitalize="characters" value={confirmacaoExcluir} onChangeText={setConfirmacaoExcluir}/>

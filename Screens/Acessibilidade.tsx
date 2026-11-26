@@ -1,3 +1,4 @@
+import { useFeedback } from '../context/FeedbackContext';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { radius, ThemeColors } from '../theme';
 export default function Acessibilidade({ navigation }: any) {
   const { colors } = useTheme();
   const a11y = useAccessibility();
+  const feedback=useFeedback();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const tamanhos: { value: FontScaleOption; label: string; help: string }[] = [
@@ -29,6 +31,9 @@ export default function Acessibilidade({ navigation }: any) {
     <View style={styles.optionBody}><Text style={styles.optionTitle}>{title}</Text><Text style={styles.optionText}>{text}</Text></View>
     <Switch
       accessibilityLabel={title}
+      accessibilityHint={text}
+      accessibilityState={{checked:value,disabled:!a11y.loaded}}
+      disabled={!a11y.loaded}
       value={value}
       onValueChange={onChange}
       trackColor={{ false: colors.border, true: colors.accentSoft }}
@@ -55,6 +60,7 @@ export default function Acessibilidade({ navigation }: any) {
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             style={[styles.segment, active && styles.segmentActive]}
+            disabled={!a11y.loaded}
             onPress={() => a11y.setFontScale(item.value)}
           ><Text style={[styles.segmentTitle,active&&styles.segmentTitleActive]}>{item.label}</Text><Text style={[styles.segmentHelp,active&&styles.segmentHelpActive]}>{item.help}</Text></TouchableOpacity>;
         })}</View>
@@ -78,15 +84,17 @@ export default function Acessibilidade({ navigation }: any) {
       <View style={styles.card}>
         <View style={styles.cardHeader}><Ionicons name="accessibility-outline" size={21} color={colors.accent}/><Text style={styles.cardTitle}>Movimento e interação</Text></View>
         {toggle('remove-outline','Reduzir animações','Evita animações desnecessárias nos avisos e transições controladas pelo Cegonha.',a11y.reduceMotion,a11y.setReduceMotion)}
+        {a11y.movimentoSistema&&<Text style={styles.cardHelp}>O sistema do celular já está reduzindo animações.</Text>}
         <View style={styles.note}><Ionicons name="information-circle-outline" size={18} color={colors.info}/><Text style={styles.noteText}>Botões importantes continuam acompanhados de texto e ícones, evitando depender apenas de cor para indicar uma ação.</Text></View>
       </View>
+      <TouchableOpacity style={styles.testButton} accessibilityRole="button" disabled={!a11y.loaded} onPress={()=>feedback.notify('Este é um aviso de teste.',{title:'Teste de acessibilidade',tone:'success'})}><Ionicons name="checkmark-circle-outline" size={21} color={colors.accent}/><Text style={styles.testText}>Testar aviso acessível</Text></TouchableOpacity>
     </ScrollView>
   </SafeAreaView>;
 }
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    safe:{flex:1,backgroundColor:colors.background},
+    testButton:{minHeight:48,borderRadius:radius.medium,borderWidth:1,borderColor:colors.accent,backgroundColor:colors.accentSoft,padding:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},testText:{fontSize:16,fontWeight:'700',color:colors.accent,flexShrink:1},safe:{flex:1,backgroundColor:colors.background},
     container:{padding:20,paddingBottom:70,backgroundColor:colors.background},
     header:{flexDirection:'row',alignItems:'flex-start',gap:12,marginBottom:18},
     back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'},

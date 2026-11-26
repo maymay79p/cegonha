@@ -1,21 +1,15 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo, Vibration } from 'react-native';
 
-export type FontScaleOption = 1 | 1.15 | 1.3;
-
-export type AccessibilitySettings = {
-  fontScale: FontScaleOption;
-  highContrast: boolean;
-  boldText: boolean;
-  reduceMotion: boolean;
-  spokenFeedback: boolean;
-  vibrationFeedback: boolean;
-  enhancedVisualFeedback: boolean;
-};
+import { DEFAULTS, normalizarPreferencias, reduzirMovimento } from '../utils/acessibilidade';
+import type { AccessibilitySettings, FontScaleOption } from '../utils/acessibilidade';
+export type { AccessibilitySettings, FontScaleOption } from '../utils/acessibilidade';
 
 type AccessibilityContextValue = AccessibilitySettings & {
   loaded: boolean;
+  movimentoSistema: boolean;
+  movimentoReduzido: boolean;
   setFontScale: (value: FontScaleOption) => Promise<void>;
   setHighContrast: (value: boolean) => Promise<void>;
   setBoldText: (value: boolean) => Promise<void>;
@@ -29,19 +23,11 @@ type AccessibilityContextValue = AccessibilitySettings & {
 
 const STORAGE_KEY = '@cegonha/accessibility:v1';
 
-const DEFAULTS: AccessibilitySettings = {
-  fontScale: 1,
-  highContrast: false,
-  boldText: false,
-  reduceMotion: false,
-  spokenFeedback: true,
-  vibrationFeedback: false,
-  enhancedVisualFeedback: true,
-};
-
 const AccessibilityContext = createContext<AccessibilityContextValue>({
   ...DEFAULTS,
   loaded: false,
+  movimentoSistema: false,
+  movimentoReduzido: false,
   setFontScale: async () => {},
   setHighContrast: async () => {},
   setBoldText: async () => {},
@@ -53,48 +39,52 @@ const AccessibilityContext = createContext<AccessibilityContextValue>({
   vibrate: () => {},
 });
 
-function isFontScale(value: unknown): value is FontScaleOption {
-  return value === 1 || value === 1.15 || value === 1.3;
-}
-
 export function AccessibilityProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AccessibilitySettings>(DEFAULTS);
   const [loaded, setLoaded] = useState(false);
+  const [movimentoSistema,setMovimentoSistema]=useState(false);
+  const atual=useRef<AccessibilitySettings>(DEFAULTS);
+  const fila=useRef<Promise<void>>(Promise.resolve());
+  useEffect(()=>{
+    let ativo=true;
+    AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(ativo)setMovimentoSistema(v);}).catch(()=>{});
+    const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',setMovimentoSistema);
+    return()=>{ativo=false;sub.remove();};
+  },[]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then(raw => {
         if (!raw) return;
-        const parsed = JSON.parse(raw) as Partial<AccessibilitySettings>;
-        setSettings({
-          ...DEFAULTS,
-          ...parsed,
-          fontScale: isFontScale(parsed.fontScale) ? parsed.fontScale : DEFAULTS.fontScale,
-        });
+        const parsed=normalizarPreferencias(JSON.parse(raw));
+        atual.current=parsed;
+        setSettings(parsed);
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
   }, []);
 
   async function save(next: AccessibilitySettings) {
+    atual.current=next;
     setSettings(next);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    fila.current=fila.current.catch(()=>{}).then(()=>AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(next)));
+    await fila.current.catch(()=>{});
   }
 
   function setter<K extends keyof AccessibilitySettings>(key: K) {
     return async (value: AccessibilitySettings[K]) => {
-      const next = { ...settings, [key]: value } as AccessibilitySettings;
+      const next = { ...atual.current, [key]: value } as AccessibilitySettings;
       await save(next);
     };
   }
 
   function announce(message: string) {
-    if (!settings.spokenFeedback || !message.trim()) return;
+    if (!atual.current.spokenFeedback || !message.trim()) return;
     AccessibilityInfo.announceForAccessibility(message);
   }
 
   function vibrate(kind: 'success' | 'warning' | 'error' = 'warning') {
-    if (!settings.vibrationFeedback) return;
+    if (!atual.current.vibrationFeedback) return;
     if (kind === 'success') Vibration.vibrate(45);
     else if (kind === 'error') Vibration.vibrate([0, 70, 55, 70]);
     else Vibration.vibrate(70);
@@ -103,6 +93,8 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   const value = useMemo<AccessibilityContextValue>(() => ({
     ...settings,
     loaded,
+    movimentoSistema,
+    movimentoReduzido:reduzirMovimento(settings.reduceMotion,movimentoSistema),
     setFontScale: setter('fontScale'),
     setHighContrast: setter('highContrast'),
     setBoldText: setter('boldText'),
@@ -113,7 +105,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     announce,
     vibrate,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [settings, loaded]);
+  }), [settings, loaded,movimentoSistema]);
 
   return <AccessibilityContext.Provider value={value}>{children}</AccessibilityContext.Provider>;
 }

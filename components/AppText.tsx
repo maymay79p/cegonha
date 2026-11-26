@@ -1,3 +1,4 @@
+import { tamanhoAcessivel,pesoAcessivel } from '../utils/acessibilidade';
 import React, { forwardRef } from 'react';
 import {
   StyleSheet,
@@ -17,9 +18,9 @@ function planoTexto(style: TextProps['style']) {
 
 function familiaPorPeso(style: TextProps['style'], boldText = false) {
   const plano = planoTexto(style);
-  if (plano.fontFamily) return plano.fontFamily;
-  const peso = Number(String(plano.fontWeight || '400').replace(/[^0-9]/g, '')) || 400;
-  const pesoEfetivo = boldText ? Math.max(peso, 600) : peso;
+  if (plano.fontFamily && !boldText) return plano.fontFamily;
+  if(plano.fontFamily && !Object.values(fonts).includes(plano.fontFamily))return plano.fontFamily;
+  const pesoEfetivo = pesoAcessivel(plano.fontWeight,boldText);
   if (pesoEfetivo >= 700) return fonts.bold;
   if (pesoEfetivo >= 600) return fonts.semiBold;
   if (pesoEfetivo >= 500) return fonts.medium;
@@ -29,7 +30,7 @@ function familiaPorPeso(style: TextProps['style'], boldText = false) {
 function escalaTipografica(style: TextProps['style'], scale: number) {
   const plano = planoTexto(style);
   const ajuste: TextStyle = {};
-  if (typeof plano.fontSize === 'number') ajuste.fontSize = Math.round(plano.fontSize * scale * 10) / 10;
+  ajuste.fontSize = tamanhoAcessivel(plano.fontSize,scale);
   if (typeof plano.lineHeight === 'number') ajuste.lineHeight = Math.round(plano.lineHeight * scale * 10) / 10;
   return ajuste;
 }
@@ -37,7 +38,7 @@ function escalaTipografica(style: TextProps['style'], scale: number) {
 function ajusteTipografico(style: TextProps['style'], scale = 1) {
   const plano = planoTexto(style);
   const fontSize = Number(plano.fontSize || 0) * scale;
-  const peso = Number(String(plano.fontWeight || '400').replace(/[^0-9]/g, '')) || 400;
+  const peso = pesoAcessivel(plano.fontWeight,false);
   const ehTitulo = fontSize >= 28 && peso >= 600;
 
   return {
@@ -45,7 +46,7 @@ function ajusteTipografico(style: TextProps['style'], scale = 1) {
     ...(ehTitulo ? {
       fontStyle: 'normal' as const,
       includeFontPadding: false,
-      lineHeight: Math.round(fontSize * 1.08),
+      lineHeight: Math.max(Math.round(fontSize * 1.18),typeof plano.lineHeight==='number'?Math.round(plano.lineHeight*scale):0),
     } : null),
   };
 }
@@ -79,7 +80,9 @@ export const AppTextInput = forwardRef<RNTextInput, TextInputProps>(function App
         { color: colors.text, fontFamily: boldText ? fonts.semiBold : fonts.regular, fontSize: 17 },
         style,
         {
-          fontSize: Math.round(baseSize * fontScale * 10) / 10,
+          fontSize: tamanhoAcessivel(baseSize,fontScale,17),
+          fontFamily: familiaPorPeso(style,boldText),
+          fontWeight:'normal',
           ...(baseLineHeight ? { lineHeight: Math.round(baseLineHeight * fontScale * 10) / 10 } : null),
         },
       ]}

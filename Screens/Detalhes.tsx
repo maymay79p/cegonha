@@ -1,3 +1,4 @@
+import { useAccessibility } from '../context/AccessibilityContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -28,6 +29,7 @@ function formatarDuracao(ms:number){
 
 export default function Detalhes({route,navigation}:any){
   const inicial=route.params.encomenda;
+  const {movimentoReduzido}=useAccessibility();
   const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const ehPortaria=perfil?.tipo==='porteiro';
@@ -201,7 +203,7 @@ export default function Detalhes({route,navigation}:any){
       {encomenda.status==='pendente'&&ehPortaria&&<TouchableOpacity style={[styles.button,loading&&{opacity:.55}]} onPress={abrirConfirmacaoRetirada} disabled={loading}><Text style={styles.buttonText}>{retiradaSolicitada?'Conferir código e confirmar':'Registrar retirada'}</Text><Ionicons name="keypad-outline" size={20} color="#fff"/></TouchableOpacity>}
     </ScrollView>
 
-    <Modal visible={modalRetirada} transparent animationType="fade" onRequestClose={()=>!loading&&setModalRetirada(false)}>
+    <Modal visible={modalRetirada} transparent animationType={movimentoReduzido?'none':'fade'} onRequestClose={()=>!loading&&setModalRetirada(false)}>
       <View style={styles.modalBackdrop}><View style={styles.modalCard}>
         <View style={styles.modalTop}><View style={{flex:1}}><Text style={styles.modalTitle}>Confirmar retirada</Text><Text style={styles.modalHelp}>{temCodigo?'Digite o código de 6 dígitos mostrado no celular do morador.':'Registro antigo sem código de retirada. Confirme os dados do morador antes de continuar.'}</Text></View><TouchableOpacity onPress={()=>setModalRetirada(false)} disabled={loading}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         {temCodigo&&<TextInput style={styles.codeInput} placeholder="000000" keyboardType="number-pad" value={codigoDigitado} onChangeText={v=>setCodigoDigitado(v.replace(/\D/g,'').slice(0,6))} maxLength={6}/>} 
