@@ -115,14 +115,19 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/previsoes/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId;
     }
 
-    function avisoDenunciaValidoParaPortaria() {
-      return request.resource.data.tipo == 'denuncia'
+    function avisoDenunciaValidoParaPortaria(id) {
+      let ref = request.resource.data.referenciaId;
+      return logado() && request.resource.data.tipo == 'denuncia'
+        && request.resource.data.keys().hasOnly(['destinatarioTipo','condominioId','referenciaId','tipo','mensagem','lidaPor','criadaEm'])
+        && request.resource.data.destinatarioTipo == 'porteiro'
+        && request.resource.data.mensagem == 'Nova denúncia anônima no mural.'
+        && request.resource.data.lidaPor == []
         && mesmoCondominio(request.resource.data.condominioId)
-        && request.resource.data.referenciaId is string
-        && request.resource.data.referenciaId.size() > 0
-        && existsAfter(/databases/$(database)/documents/muralDenuncias/$(request.resource.data.referenciaId))
-        && getAfter(/databases/$(database)/documents/muralDenuncias/$(request.resource.data.referenciaId)).data.denuncianteId == request.auth.uid
-        && getAfter(/databases/$(database)/documents/muralDenuncias/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId;
+        && ref is string && id == 'denuncia_' + ref
+        && existsAfter(/databases/$(database)/documents/muralDenunciaAutores/$(ref))
+        && getAfter(/databases/$(database)/documents/muralDenunciaAutores/$(ref)).data.uid == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(ref))
+        && getAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(ref)).data.condominioId == request.resource.data.condominioId;
     }
 
     function avisoInteracaoEncomendaValidoParaPortaria() {
@@ -539,10 +544,9 @@ service cloud.firestore {
             && request.resource.data.lidaPor.size() == 0
             && (avisoSolicitacaoValidoParaPortaria() ||
                 avisoPrevisaoValidoParaPortaria() ||
-                avisoDenunciaValidoParaPortaria() ||
                 avisoInteracaoEncomendaValidoParaPortaria())
           ) ||
-          avisoRespostaMuralValido()
+          avisoDenunciaValidoParaPortaria(id) || avisoRespostaMuralValido()
         );
 
       allow read: if logado() && (
@@ -643,41 +647,49 @@ service cloud.firestore {
         && (resource.data.autorId == request.auth.uid || porteiro());
     }
 
+    // Registros antigos com identificação não são acessíveis à portaria.
     match /muralDenuncias/{id} {
+      allow read: if logado() && resource.data.denuncianteId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /muralDenunciaAutores/{id} {
+      allow read: if logado() && resource.data.uid == request.auth.uid;
       allow create: if logado()
-        && request.resource.data.keys().hasOnly([
-          'condominioId','comentarioId','comentarioTexto','autorId','autorNome','autorTipo',
-          'denuncianteId','denuncianteNome','motivo','detalhes','criadoEm','status'
-        ])
+        && request.resource.data.keys().hasOnly(['uid','condominioId'])
+        && request.resource.data.uid == request.auth.uid
         && mesmoCondominio(request.resource.data.condominioId)
-        && request.resource.data.denuncianteId == request.auth.uid
-        && request.resource.data.denuncianteNome == perfil().get('nome', '')
+        && existsAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(id))
+        && getAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(id)).data.condominioId == request.resource.data.condominioId;
+      allow update, delete: if false;
+    }
+
+    match /muralDenunciasAnonimas/{id} {
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['condominioId','comentarioId','comentarioTexto','autorId','autorNome','autorTipo','motivo','detalhes','criadoEm','status'])
+        && mesmoCondominio(request.resource.data.condominioId)
+        && existsAfter(/databases/$(database)/documents/muralDenunciaAutores/$(id))
+        && getAfter(/databases/$(database)/documents/muralDenunciaAutores/$(id)).data.uid == request.auth.uid
         && request.resource.data.autorId != request.auth.uid
-        && request.resource.data.comentarioId is string
-        && request.resource.data.comentarioId.size() > 0
         && request.resource.data.status == 'pendente'
-        && request.resource.data.motivo is string
-        && request.resource.data.motivo.size() > 0
-        && request.resource.data.motivo.size() <= 120
-        && request.resource.data.get('detalhes', '') is string
-        && request.resource.data.get('detalhes', '').size() <= 1000
+        && request.resource.data.motivo in ['Assédio','Preconceito ou discriminação','Conteúdo imoral ou impróprio','Ameaça ou violência','Spam ou propaganda','Ofensa','Outro motivo']
+        && request.resource.data.detalhes is string && request.resource.data.detalhes.size() <= 300
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.comentarioId is string
         && exists(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId))
         && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.condominioId == request.resource.data.condominioId
         && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorId == request.resource.data.autorId
-        && request.resource.data.autorNome == get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorNome
-        && request.resource.data.autorTipo == get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorTipo
-        && request.resource.data.comentarioTexto == get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.texto;
-      allow read: if logado() && (
-        resource.data.denuncianteId == request.auth.uid ||
-        (porteiro() && mesmoCondominio(resource.data.condominioId))
-      );
-      allow update: if porteiro()
-        && mesmoCondominio(resource.data.condominioId)
-        && request.resource.data.condominioId == resource.data.condominioId
-        && request.resource.data.denuncianteId == resource.data.denuncianteId
-        && request.resource.data.autorId == resource.data.autorId
-        && request.resource.data.comentarioId == resource.data.comentarioId
-        && request.resource.data.status in ['ignorada', 'publicacao_excluida', 'autor_banido', 'autor_desbanido']
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorNome == request.resource.data.autorNome
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorTipo == request.resource.data.autorTipo
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.texto == request.resource.data.comentarioTexto;
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow get: if logado() && mesmoCondominio(resource.data.condominioId) && (
+        porteiro() || (exists(/databases/$(database)/documents/muralDenunciaAutores/$(id))
+          && get(/databases/$(database)/documents/muralDenunciaAutores/$(id)).data.uid == request.auth.uid));
+      allow update: if porteiro() && mesmoCondominio(resource.data.condominioId)
+        && request.resource.data.status in ['ignorada','publicacao_excluida','autor_banido','autor_desbanido']
+        && request.resource.data.resolvidoPorId == request.auth.uid
+        && request.resource.data.resolvidoPorNome == perfil().get('nome','')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvidaEm','resolvidoPorId','resolvidoPorNome']);
       allow delete: if false;
     }

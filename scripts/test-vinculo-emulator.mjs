@@ -519,22 +519,21 @@ try {
   assert.equal((await getDoc(publicacaoLiberada)).exists(), true);
 
   await entrar(PORTARIA_EMAIL);
-  const denunciaRef = doc(collection(db, 'muralDenuncias'));
-  await setDoc(denunciaRef, {
-    condominioId: CONDOMINIO_ID,
-    comentarioId: publicacaoLiberada.id,
+  const denunciaRef = doc(collection(db, 'muralDenunciasAnonimas'));
+  const denunciaBatch = writeBatch(db);
+  denunciaBatch.set(denunciaRef, {
+    condominioId: CONDOMINIO_ID, comentarioId: publicacaoLiberada.id,
     comentarioTexto: 'Publicação permitida depois do desbanimento.',
-    autorId: moradorUid,
-    autorNome: 'Morador Teste',
-    autorTipo: 'morador',
-    denuncianteId: portariaUid,
-    denuncianteNome: 'Portaria Teste',
-    motivo: 'Teste automatizado de denúncia',
-    detalhes: '',
-    criadoEm: serverTimestamp(),
-    status: 'pendente',
+    autorId: moradorUid, autorNome: 'Morador Teste', autorTipo: 'morador',
+    motivo: 'Outro motivo', detalhes: '', criadoEm: serverTimestamp(), status: 'pendente',
   });
-  assert.equal((await getDoc(denunciaRef)).data()?.status, 'pendente', 'Denúncia do mural deve ficar registrada.');
+  denunciaBatch.set(doc(db,'muralDenunciaAutores',denunciaRef.id),{uid:portariaUid,condominioId:CONDOMINIO_ID});
+  denunciaBatch.set(doc(db,'notificacoes','denuncia_'+denunciaRef.id),{destinatarioTipo:'porteiro',condominioId:CONDOMINIO_ID,referenciaId:denunciaRef.id,tipo:'denuncia',mensagem:'Nova denúncia anônima no mural.',lidaPor:[],criadaEm:serverTimestamp()});
+  await denunciaBatch.commit();
+  const denuncia = (await getDoc(denunciaRef)).data();
+  assert.equal(denuncia.status,'pendente');
+  assert.equal('denuncianteId' in denuncia,false);
+  assert.equal('denuncianteNome' in denuncia,false);
 
   // 9) Isolamento: uma Portaria de outro condomínio não acessa dados do primeiro.
   await signOut(auth);

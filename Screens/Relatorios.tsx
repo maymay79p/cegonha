@@ -87,7 +87,7 @@ export default function Relatorios({navigation}:any){
       prontos.solicitacoes=true;concluir();
     },()=>{prontos.solicitacoes=true;concluir();});
 
-    const unsubDenuncias=onSnapshot(query(collection(db,'muralDenuncias'),where('condominioId','==',perfil.condominioId)),snap=>{
+    const unsubDenuncias=onSnapshot(query(collection(db,'muralDenunciasAnonimas'),where('condominioId','==',perfil.condominioId)),snap=>{
       setDenuncias(snap.docs.map(d=>({id:d.id,...d.data()})) as any[]);
       prontos.denuncias=true;concluir();
     },()=>{prontos.denuncias=true;concluir();});

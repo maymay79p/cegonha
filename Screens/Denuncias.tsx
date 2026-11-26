@@ -66,21 +66,24 @@ export default function Denuncias({ navigation }: any) {
     }
 
     setLoading(true);
-    const q = ehPortaria
-      ? query(collection(db, 'muralDenuncias'), where('condominioId', '==', perfil.condominioId))
-      : query(collection(db, 'muralDenuncias'), where('denuncianteId', '==', user.uid));
-
-    const unsub = onSnapshot(q, snap => {
-      const lista = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
-      lista.sort((a, b) => (b.criadoEm?.seconds || 0) - (a.criadoEm?.seconds || 0));
-      setItens(lista);
+    if (ehPortaria) {
+      return onSnapshot(query(collection(db,'muralDenunciasAnonimas'),where('condominioId','==',perfil.condominioId)), snap=>{
+        setItens(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a:any,b:any)=>(b.criadoEm?.seconds||0)-(a.criadoEm?.seconds||0)));
+        setLoading(false);
+      }, e=>{setItens([]);setLoading(false);Alert.alert('Denúncias',mensagemErro(e,'Não foi possível carregar as denúncias.'));});
+    }
+    let listeners: (()=>void)[] = [];
+    const unsub=onSnapshot(query(collection(db,'muralDenunciaAutores'),where('uid','==',user.uid)),snap=>{
+      listeners.forEach(fn=>fn());listeners=[];setItens([]);
+      snap.docs.filter(d=>d.data().condominioId===perfil.condominioId).forEach(d=>{
+        listeners.push(onSnapshot(doc(db,'muralDenunciasAnonimas',d.id),item=>{
+          if (!item.exists()) return;
+          setItens(atual=>[...atual.filter(x=>x.id!==item.id),{id:item.id,...item.data()}].sort((a,b)=>(b.criadoEm?.seconds||0)-(a.criadoEm?.seconds||0)));
+        },()=>{}));
+      });
       setLoading(false);
-    }, e => {
-      setLoading(false);
-      Alert.alert('Denúncias', mensagemErro(e, 'Não foi possível carregar as denúncias.'));
-    });
-
-    return unsub;
+    },e=>{setItens([]);setLoading(false);Alert.alert('Denúncias',mensagemErro(e,'Não foi possível carregar as denúncias.'));});
+    return ()=>{unsub();listeners.forEach(fn=>fn());};
   }, [perfil?.condominioId, ehPortaria, user?.uid]);
 
   useEffect(() => {
@@ -116,7 +119,7 @@ export default function Denuncias({ navigation }: any) {
 
   async function resolver(item: any, status: string) {
     if (!ehPortaria || !user) return;
-    await updateDoc(doc(db, 'muralDenuncias', item.id), dadosResolucao(status));
+    await updateDoc(doc(db, 'muralDenunciasAnonimas', item.id), dadosResolucao(status));
   }
 
   async function ignorar(item: any) {
@@ -140,7 +143,7 @@ export default function Denuncias({ navigation }: any) {
             setProcessandoId(item.id);
             const batch = writeBatch(db);
             batch.delete(doc(db, 'mural', item.comentarioId));
-            batch.update(doc(db, 'muralDenuncias', item.id), dadosResolucao('publicacao_excluida'));
+            batch.update(doc(db, 'muralDenunciasAnonimas', item.id), dadosResolucao('publicacao_excluida'));
             await batch.commit();
           } catch (e: any) {
             Alert.alert('Denúncias', mensagemErro(e, 'Não foi possível excluir a publicação.'));
@@ -168,7 +171,7 @@ export default function Denuncias({ navigation }: any) {
         atualizadoEm: serverTimestamp(),
         ...(ativo ? { banidoEm: serverTimestamp() } : { desbanidoEm: serverTimestamp(), desbanidoPorId:user.uid, desbanidoPorNome:perfil.nome || 'Portaria' }),
       }, { merge: true });
-      batch.update(doc(db, 'muralDenuncias', item.id), dadosResolucao(ativo ? 'autor_banido' : 'autor_desbanido'));
+      batch.update(doc(db, 'muralDenunciasAnonimas', item.id), dadosResolucao(ativo ? 'autor_banido' : 'autor_desbanido'));
       await batch.commit();
     } catch (e: any) {
       Alert.alert('Denúncias', mensagemErro(e, ativo ? 'Não foi possível banir o autor.' : 'Não foi possível desbanir o autor.'));
@@ -228,7 +231,7 @@ export default function Denuncias({ navigation }: any) {
           <Text style={styles.label}>Publicação denunciada</Text>
           <Text style={styles.quote}>{item.comentarioTexto || 'A publicação não possui texto disponível.'}</Text>
 
-          <Text style={styles.reporter}>{ehPortaria ? `Denunciado por ${item.denuncianteNome || 'Usuário'}` : `Autor denunciado: ${item.autorNome || 'Usuário'}`}</Text>
+          <Text style={styles.reporter}>{'Denúncia anônima'}</Text>
 
           {ehPortaria && <View style={styles.actions}>
             <TouchableOpacity style={styles.action} onPress={() => ignorar(item)} disabled={ocupado}>

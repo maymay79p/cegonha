@@ -279,6 +279,7 @@ exports.excluirMinhaConta = onCall({ timeoutSeconds: 300, memory: '512MiB' }, as
 
   await Promise.all([
     apagarConsulta('identificadoresUsuarios', 'uid', uid),
+    apagarConsulta('muralDenunciaAutores', 'uid', uid),
     apagarConsulta('pushDispositivos', 'uid', uid),
     apagarConsulta('previsoes', 'moradorId', uid),
     apagarConsulta('solicitacoesCondominio', 'moradorId', uid),
@@ -305,6 +306,8 @@ exports.excluirMinhaConta = onCall({ timeoutSeconds: 300, memory: '512MiB' }, as
     denuncianteId: CONTA_REMOVIDA_ID,
     denuncianteNome: CONTA_REMOVIDA_NOME,
   });
+  await atualizarConsulta('muralDenunciasAnonimas', 'autorId', uid, {autorId: CONTA_REMOVIDA_ID, autorNome: CONTA_REMOVIDA_NOME});
+  await atualizarConsulta('muralDenunciasAnonimas', 'resolvidoPorId', uid, {resolvidoPorId: CONTA_REMOVIDA_ID, resolvidoPorNome: CONTA_REMOVIDA_NOME});
   await atualizarConsulta('muralDenuncias', 'autorId', uid, {
     autorId: CONTA_REMOVIDA_ID,
     autorNome: CONTA_REMOVIDA_NOME,
