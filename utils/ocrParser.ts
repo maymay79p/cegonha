@@ -140,8 +140,8 @@ function limparNome(valor = '') {
 
 function pareceNome(valor = '') {
   const nome = limparNome(valor);
-  if (!nome || nome.length < 4 || nome.length > 80) return false;
-  if (/\d/.test(nome) || PALAVRAS_NAO_NOME.test(nome) || META.test(nome) || FISCAL.test(nome) || RUA.test(nome) || /\b(?:ltda|eireli|comercio|comércio|logistica|logística|express|shipping|sample|website|delivery|referencia|referência)\b/i.test(nome)) return false;
+  if (!nome || nome.length < 4 || nome.length > 80 || !/^[A-Za-zÀ-ÿ'’\- ]+$/.test(nome)) return false;
+  if (/\d/.test(nome) || /\s*[-–—,/]\s*[A-Z]{2}$/.test(nome) || PALAVRAS_NAO_NOME.test(nome) || META.test(nome) || FISCAL.test(nome) || RUA.test(nome) || /\b(?:ltda|eireli|comercio|comércio|logistica|logística|express|shipping|sample|website|delivery|referencia|referência)\b/i.test(nome)) return false;
   const palavras = nome.split(/\s+/).filter(Boolean);
   const significativas = palavras.filter(p => semAcento(p).replace(/[^A-Za-z]/g, '').length >= 2);
   return palavras.length >= 2 && significativas.length >= 2;
@@ -268,22 +268,29 @@ function campo(linhas:string[],aliases:string[]){
   return null;
 }
 function cepDe(linhas:string[]){
+  // Rótulo explícito sempre vence sequências numéricas avulsas.
   for(const l of linhas){
     const m=l.match(/\bcep\s*[:#=.-]?\s*([0-9OQIL]{5}[-.\s]?[0-9OQIL]{3})(?![0-9])/i);
     if(m){const d=normalizarNumeroOCR(m[1]).replace(/[\s.-]/g,'');if(/^\d{8}$/.test(d))return d.slice(0,5)+'-'+d.slice(5);}
-    const n=l.match(/\b(\d{5})[- ](\d{3})\b/);
-    if(n&&!META.test(l))return n[1]+'-'+n[2];
   }
-  // CEP sem hífen só quando estiver claramente rotulado.
   const valor=campo(linhas,['cep']);
   if(valor){const d=normalizarNumeroOCR(valor).replace(/[\s.-]/g,'');if(/^\d{8}$/.test(d))return d.slice(0,5)+'-'+d.slice(5);}
+  for(const l of linhas){
+    // Um CEP sem rótulo deve estar em linha própria ou junto ao endereço.
+    const n=l.match(/^\s*(\d{5})[- ](\d{3})[.\s]*$/);
+    if(n)return n[1]+'-'+n[2];
+    if(RUA.test(l)||/\b(?:cidade|bairro|municipio|munic[ií]pio)\b/i.test(l)){
+      const m=l.match(/\b(\d{5})-(\d{3})\b/);
+      if(m)return m[1]+'-'+m[2];
+    }
+  }
   return null;
 }
 function enderecoDe(linhas:string[]){
   let original=linhas.find(l=>RUA.test(l))||campo(linhas,['endereco de entrega','endereco','logradouro'])||'';
   original=original.replace(/^(?:endere[cç]o(?: de entrega)?|logradouro)\s*[:\-]?\s*/i,'');
   let trecho=cortarCampos(original).split(/\s+(?=(?:bloco|blc|bl\.|torre|apartamento|apto|apt\.|ap\.|unidade|complemento|refer[eê]ncia)\b)/i)[0].trim();
-  const n=trecho.match(/(?:,\s*|\s+n(?:[º°o]|ro)?\.?\s*|\s+)(\d{1,6}[A-Za-z]?|s\/n)(?=\s*(?:[,;–—-]|$))/i);
+  const n=trecho.match(/(?:,\s*|\s+)(?:(?:n[uú]mero|n[º°o]|nro|n\.)\s*[:.]?\s*)?(\d{1,6}[A-Za-z]?|s\/n)(?=\s*(?:[,;–—-]|$))/i);
   let rua=(n?trecho.slice(0,n.index):trecho.split(/[,;]/)[0]).replace(/[,;\s-]+$/,'').trim()||null;
   let numero=n?.[1]||null;
   const separado=campo(linhas,['numero','nº','n°']);
@@ -299,7 +306,8 @@ function enderecoDe(linhas:string[]){
   let cidade=campo(linhas,['cidade de destino','cidade','municipio']);
   let estado=estadoDe(campo(linhas,['estado','uf'])||'');
   function localidade(valor:string){
-    const partes=valor.split(/\s*[-–—,/]\s*/).filter(Boolean);
+    const formatado=valor.replace(/\s+([A-Z]{2})\s*$/,(m,uf)=>UFS.has(uf)?' - '+uf:m);
+    const partes=formatado.split(/\s*[-–—,/]\s*/).filter(Boolean);
     if(partes.length<2)return null;
     const uf=estadoDe(partes[partes.length-1]);
     if(!uf)return null;
@@ -312,7 +320,7 @@ function enderecoDe(linhas:string[]){
     if(local){cidade=local.cidade;estado=estado||local.estado;}
   }
   for(const l of linhas){
-    if(RUA.test(l)||META.test(l)||FISCAL.test(l)||detectarRotulo(l,ALIASES_NOME_DESTINO).encontrou)continue;
+    if(RUA.test(l)||META.test(l)||FISCAL.test(l)||detectarRotulo(l,ALIASES_NOME_DESTINO).encontrou||detectarRotulo(l,['complemento','referencia','bairro','estado','uf']).encontrou)continue;
     const v=l.replace(/^(?:cidade(?: de destino)?|munic[ií]pio)\s*[:\-]?\s*/i,'').replace(/\s+CEP\s*[:\-]?.*$/i,'');
     const local=localidade(v);
     if(local){cidade=cidade||local.cidade;estado=estado||local.estado;bairro=bairro||local.bairro;break;}

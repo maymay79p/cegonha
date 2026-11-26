@@ -244,3 +244,12 @@ assert.equal(calcularCompatibilidadeOCR({...vazio,cidade:'Bagé',estado:'RS'},{n
 assert.ok(calcularCompatibilidadeOCR({...vazio,cep:'96400-000'},{cep:'96400-000'})<=0.45,'CEP isolado não é uma confirmação');
 assert.equal(calcularCompatibilidadeOCR({...vazio,nome:'Ana Costa Lima',cep:'96400-000'},{nome:'Carlos Souza Ferreira',cep:'96400-000'}),0,'Mesmo CEP não corrige nome incompatível');
 console.log('Modelos de etiquetas, isolamento de remetente e dados fiscais, CEP imperfeito e ausência de destinatário validados.');
+
+caso('rua com número por extenso e cidade sem hífen', 'DEST1NATÁRIO: Nádia Costa Lima\nRua das Acácias número 470\nCidade: São Paulo SP\nCEP: 03123010',{nome:'Nádia Costa Lima',rua:'Rua das Acácias',numero:'470',cidade:'São Paulo',estado:'SP',cep:'03123-010'});
+caso('prioridade para CEP rotulado e não para número solto', 'DESTINATÁRIO: Ana Costa Lima\n12345 678\nCEP: 96400-000\nRua das Flores, 150',{cep:'96400-000',numero:'150'});
+caso('logradouro em linha separada', 'DESTINATÁRIO\nAna Costa Lima\nLogradouro:\nRua das Flores\nNúmero: 150\nBairro: Centro\nMunicípio: Bagé\nUF: RS\nCEP\n96400000',{nome:'Ana Costa Lima',rua:'Rua das Flores',numero:'150',bairro:'Centro',cidade:'Bagé',estado:'RS',cep:'96400-000'});
+caso('dados no complemento não viram cidade', 'DESTINATÁRIO: Ana Costa Lima\nRua das Flores, 150\nComplemento: Apartamento 22 - RS\nCEP: 96400-000',{cidade:null,estado:null,apartamento:'22'});
+caso('sem número', 'DESTINATÁRIO: Ana Costa Lima\nEstrada da Vila, s/n\nBagé - RS',{rua:'Estrada da Vila',numero:'s/n',cidade:'Bagé',estado:'RS'});
+caso('endereço com letra no número', 'DESTINATÁRIO: Ana Costa Lima\nRua das Flores, nº 150B - apto 22\nBagé - RS',{rua:'Rua das Flores',numero:'150B',apartamento:'22'});
+caso('remetente com erro de reconhecimento', 'REMETENT3\nAna Costa Lima\nRua das Flores, 150\nCEP: 96400-000',vazio);
+console.log('Variações de números, rótulos, CEP, município e dados de complemento validadas.');
