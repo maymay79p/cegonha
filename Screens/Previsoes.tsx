@@ -107,7 +107,7 @@ export default function Previsoes() {
       {editandoId&&<TouchableOpacity style={styles.cancelEdit} onPress={limparFormulario}><Text style={styles.cancelEditText}>Cancelar edição</Text></TouchableOpacity>}
     </View>
 
-    <View style={styles.sectionRow}><Text style={styles.section}>Minhas entregas</Text><Text style={styles.count}>{lista.length}</Text></View>
+    <View style={styles.sectionRow}><Text style={styles.section}>Esperadas</Text><Text style={styles.count}>{lista.length}</Text></View>
     {!lista.length ? <EmptyState icon="time-outline" title="Nenhuma entrega prevista" text="Quando você cadastrar uma encomenda a caminho, ela aparecerá aqui."/> : lista.map(item=><View key={item.id} style={styles.card}>
       <View style={styles.cardIcon}><Ionicons name="time-outline" size={19} color={colors.accent}/></View>
       <View style={styles.cardCopy}><Text style={styles.name}>{item.descricao}</Text>{!!item.transportadora&&<Text style={styles.meta}>{item.transportadora}</Text>}{!!item.codigoRastreio&&<Text style={styles.meta}>Rastreio: {item.codigoRastreio}</Text>}{!!item.previsao&&<Text style={styles.meta}>Previsão: {item.previsao}</Text>}{item.atrasada&&<Text style={styles.late}>Atrasada</Text>}</View>

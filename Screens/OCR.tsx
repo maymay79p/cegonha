@@ -229,7 +229,7 @@ export default function OCR({ navigation }: any) {
 
     <View style={styles.privacyCard}>
       <Ionicons name="shield-checkmark-outline" size={19} color={colors.success}/>
-      <Text style={styles.privacyText}>A imagem é enviada ao OCR.Space; não é armazenada no Firestore. Evite fotografar dados desnecessários.</Text>
+      <Text style={styles.privacyText}>A imagem é analisada para extrair os dados e não é armazenada no Cegonha. Evite fotografar dados desnecessários.</Text>
     </View>
 
 

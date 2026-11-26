@@ -47,6 +47,9 @@ jobs:
       - name: Testar pesquisas do aplicativo
         run: npm run test:busca
 
+      - name: Testar cálculo e formatação dos relatórios
+        run: npm run test:relatorios
+
       - name: Instalar dependências reproduzíveis das Functions
         run: npm ci --prefix functions --no-audit --no-fund
 

@@ -1,3 +1,4 @@
+import { mediaRetiradaMinutos, formatarMinutos, rankingPendencias } from '../utils/relatorios';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -110,8 +111,8 @@ export default function Relatorios({navigation}:any){
       return recebida>0&&agora-recebida>=3*DIA;
     });
 
-    const pares=retiradasPeriodo.filter(e=>timestampMs(e.recebidaEm)>0&&timestampMs(e.retiradaEm)>0);
-    const mediaHoras=pares.length?pares.reduce((s,e)=>s+(timestampMs(e.retiradaEm)-timestampMs(e.recebidaEm))/3600000,0)/pares.length:0;
+    const mediaMinutos=mediaRetiradaMinutos(retiradasPeriodo);
+    const ranking=rankingPendencias(pendentes);
 
     const ocrPeriodo=testes.filter(t=>timestampMs(t.criadoEm)>=inicio);
     const acertoOCR=ocrPeriodo.length?ocrPeriodo.filter(t=>t.acertoTop1).length/ocrPeriodo.length*100:0;
@@ -141,7 +142,8 @@ export default function Relatorios({navigation}:any){
       atrasadas:atrasadas.length,
       solicitacoesPendentes:solicitacoes.filter(s=>s.status==='pendente').length,
       denunciasPendentes:denuncias.filter(d=>(d.status||'pendente')==='pendente').length,
-      mediaHoras,
+      mediaMinutos,
+      ranking,
       atividade,
       antigas,
       ocrLeituras:ocrPeriodo.length,
@@ -149,18 +151,14 @@ export default function Relatorios({navigation}:any){
     };
   },[encomendas,testes,solicitacoes,denuncias,periodo]);
 
-  const encomendasPeriodo=useMemo(()=>encomendas
-    .filter(e=>timestampMs(e.recebidaEm)>=resumo.inicio||timestampMs(e.retiradaEm)>=resumo.inicio)
-    .sort((a,b)=>timestampMs(b.recebidaEm)-timestampMs(a.recebidaEm)),[encomendas,resumo.inicio]);
+  
 
   function abrirEncomendas(filtroInicial:string){
     navigation.navigate('Home',{screen:'Encomendas',params:{filtroInicial}});
   }
 
   return <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-    <Text style={styles.eyebrow}>RELATÓRIOS</Text>
-    <Text style={styles.title}>Resumo operacional</Text>
-    <Text style={styles.subtitle}>Indicadores do condomínio.</Text>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity><View style={{flex:1,minWidth:0}}><Text style={styles.eyebrow}>RELATÓRIOS</Text><Text style={styles.title}>Resumo operacional</Text><Text style={styles.subtitle}>Indicadores do condomínio.</Text></View></View>
 
     <View style={styles.toolbar}>
       <View style={styles.filters}>
@@ -169,7 +167,7 @@ export default function Relatorios({navigation}:any){
     </View>
 
     {loading?<LoadingCards count={3}/>:<>
-      <Text style={styles.sectionFirst}>Atenção da portaria</Text>
+      <Text style={styles.sectionFirst}>Atenção</Text>
       <View style={styles.attentionGrid}>
         <TouchableOpacity style={styles.attentionCard} onPress={()=>abrirEncomendas('atrasadas')}><Ionicons name="alert-circle-outline" size={21} color={resumo.atrasadas?colors.warning:colors.muted}/><Text style={styles.attentionNumber}>{resumo.atrasadas}</Text><Text style={styles.attentionLabel}>encomendas há +3 dias</Text><Text style={styles.openHint}>Abrir pendências</Text></TouchableOpacity>
         <TouchableOpacity style={styles.attentionCard} onPress={()=>navigation.navigate('SolicitacoesCondominio')}><Ionicons name="person-add-outline" size={21} color={colors.porter}/><Text style={styles.attentionNumber}>{resumo.solicitacoesPendentes}</Text><Text style={styles.attentionLabel}>solicitações de entrada</Text><Text style={styles.openHint}>Revisar</Text></TouchableOpacity>
@@ -188,7 +186,7 @@ export default function Relatorios({navigation}:any){
       <View style={styles.summary}>
         <View style={{flex:1}}><Text style={styles.summaryValue}>{resumo.recebidasPeriodo}</Text><Text style={styles.summaryLabel}>recebidas no período</Text></View>
         <View style={styles.verticalLine}/>
-        <View style={{flex:1}}><Text style={styles.summaryValue}>{resumo.mediaHoras?`${resumo.mediaHoras.toFixed(1)} h`:'—'}</Text><Text style={styles.summaryLabel}>tempo médio até retirada</Text></View>
+        <View style={{flex:1}}><Text style={styles.summaryValue}>{formatarMinutos(resumo.mediaMinutos)}</Text><Text style={styles.summaryLabel}>tempo médio entre chegada e retirada</Text></View>
       </View>
 
       <Text style={styles.section}>Movimento dos últimos 7 dias</Text>
@@ -199,6 +197,9 @@ export default function Relatorios({navigation}:any){
           <View style={styles.activityMetric}><Ionicons name="checkmark-circle-outline" size={16} color={colors.success}/><Text style={styles.activityText}>{item.retiradas} retiradas</Text></View>
         </View>)}
       </View>
+
+      <Text style={styles.section}>Quem tem mais encomendas pendentes</Text>
+      {resumo.ranking.length?<View>{resumo.ranking.map((item,index)=><View key={item.id} style={styles.pendingRow}><Text style={styles.rank}>{index+1}</Text><View style={{flex:1,minWidth:0}}><Text style={styles.pendingName}>{diretorio[item.id]?.nome||item.nome}</Text><Text style={styles.pendingMeta}>{item.total===1?'1 encomenda':item.total+' encomendas'} aguardando retirada</Text></View><Text style={styles.rankingTotal}>{item.total}</Text></View>)}</View>:<EmptyState icon="checkmark-circle-outline" title="Sem pendências" text="Nenhuma encomenda aguardando retirada."/>}
 
       <Text style={styles.section}>Pendências mais antigas</Text>
       {resumo.antigas.length?<View>{resumo.antigas.map(item=><TouchableOpacity key={item.id} style={styles.pendingRow} onPress={()=>navigation.navigate('Detalhes',{encomenda:item})}>
@@ -218,5 +219,5 @@ export default function Relatorios({navigation}:any){
 }
 
 function makeStyles(colors:ThemeColors){return StyleSheet.create({
-  container:{padding:22,paddingBottom:120,backgroundColor:colors.background},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:1.8,color:colors.porter},title:{fontSize:36,fontWeight:'700',marginTop:3},subtitle:{fontSize:16,lineHeight:22,color:colors.muted,marginTop:4,marginBottom:13},toolbar:{gap:9,marginBottom:5},filters:{flexDirection:'row',gap:7},filter:{paddingHorizontal:14,paddingVertical:8,borderRadius:radius.pill,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border},filterActive:{backgroundColor:colors.porter,borderColor:colors.porter},filterText:{fontSize:13,fontWeight:'700'},filterTextActive:{color:'#fff'},exportButton:{alignSelf:'flex-start',minHeight:44,paddingHorizontal:15,borderRadius:radius.pill,backgroundColor:colors.porter,flexDirection:'row',alignItems:'center',gap:7},exportText:{fontSize:13,fontWeight:'700',color:'#fff'},sectionFirst:{fontSize:22,fontWeight:'700',marginTop:15,marginBottom:9},attentionGrid:{flexDirection:'row',flexWrap:'wrap',gap:9},attentionCard:{width:'48.5%',minHeight:128,backgroundColor:colors.surface,borderRadius:radius.medium,padding:14,borderWidth:1,borderColor:colors.border},attentionNumber:{fontSize:29,fontWeight:'700',color:colors.porter,marginTop:5},attentionLabel:{fontSize:13,color:colors.muted,lineHeight:17},openHint:{fontSize:11,fontWeight:'700',color:colors.porter,marginTop:7},grid:{flexDirection:'row',flexWrap:'wrap',gap:9},card:{width:'48.5%',backgroundColor:colors.surface,borderRadius:radius.medium,padding:15,borderWidth:1,borderColor:colors.border},number:{fontSize:30,fontWeight:'700',color:colors.porter,marginTop:5},label:{fontSize:13,color:colors.muted,marginTop:1},summary:{flexDirection:'row',alignItems:'center',backgroundColor:colors.surfaceSoft,borderRadius:radius.medium,padding:15,marginTop:10,borderWidth:1,borderColor:colors.border},summaryValue:{fontSize:23,fontWeight:'700',color:colors.porter},summaryLabel:{fontSize:12,color:colors.muted,marginTop:1},verticalLine:{width:1,height:40,backgroundColor:colors.border,marginHorizontal:16},section:{fontSize:22,fontWeight:'700',marginTop:20,marginBottom:9},activityBox:{backgroundColor:colors.surface,borderRadius:radius.medium,borderWidth:1,borderColor:colors.border,paddingHorizontal:13},activityRow:{minHeight:48,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border,gap:10},activityRowLast:{borderBottomWidth:0},day:{width:52,fontSize:13,fontWeight:'700',color:colors.porter},activityMetric:{flex:1,flexDirection:'row',alignItems:'center',gap:5},activityText:{fontSize:12,color:colors.muted},pendingRow:{minHeight:58,backgroundColor:colors.surface,borderRadius:radius.medium,borderWidth:1,borderColor:colors.border,padding:12,marginBottom:7,flexDirection:'row',alignItems:'center',gap:10},pendingName:{fontSize:16,fontWeight:'700'},pendingMeta:{fontSize:12,color:colors.muted,marginTop:2},daysBadge:{paddingHorizontal:10,paddingVertical:6,borderRadius:radius.pill,backgroundColor:colors.surfaceSoft},daysText:{fontSize:12,fontWeight:'700',color:colors.warning},ocrBox:{flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderRadius:radius.medium,padding:16,borderWidth:1,borderColor:colors.border},ocrValue:{fontSize:26,fontWeight:'700',color:colors.porter},auditLink:{minHeight:64,backgroundColor:colors.porterSoft,borderRadius:radius.medium,borderWidth:1,borderColor:colors.border,padding:13,marginTop:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},auditLeft:{flexDirection:'row',alignItems:'center',gap:10,flex:1},auditTitle:{fontSize:16,fontWeight:'700'},auditHint:{fontSize:12,color:colors.muted,marginTop:2},note:{fontSize:13,lineHeight:19,color:colors.muted,marginTop:12}
+  header:{flexDirection:'row',alignItems:'flex-start',gap:12},back:{width:44,height:44,borderRadius:22,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,alignItems:'center',justifyContent:'center'},rank:{fontSize:15,fontWeight:'700',color:colors.muted,minWidth:22},rankingTotal:{fontSize:20,fontWeight:'700',color:colors.porter},container:{padding:22,paddingBottom:120,backgroundColor:colors.background},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:1.8,color:colors.porter},title:{fontSize:36,fontWeight:'700',marginTop:3},subtitle:{fontSize:16,lineHeight:22,color:colors.muted,marginTop:4,marginBottom:13},toolbar:{gap:9,marginBottom:5},filters:{flexDirection:'row',gap:7},filter:{paddingHorizontal:14,paddingVertical:8,borderRadius:radius.pill,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border},filterActive:{backgroundColor:colors.porter,borderColor:colors.porter},filterText:{fontSize:13,fontWeight:'700'},filterTextActive:{color:'#fff'},exportButton:{alignSelf:'flex-start',minHeight:44,paddingHorizontal:15,borderRadius:radius.pill,backgroundColor:colors.porter,flexDirection:'row',alignItems:'center',gap:7},exportText:{fontSize:13,fontWeight:'700',color:'#fff'},sectionFirst:{fontSize:22,fontWeight:'700',marginTop:15,marginBottom:9},attentionGrid:{flexDirection:'row',flexWrap:'wrap',gap:9},attentionCard:{width:'48.5%',minHeight:128,backgroundColor:colors.surface,borderRadius:radius.medium,padding:14,borderWidth:1,borderColor:colors.border},attentionNumber:{fontSize:29,fontWeight:'700',color:colors.porter,marginTop:5},attentionLabel:{fontSize:13,color:colors.muted,lineHeight:17},openHint:{fontSize:11,fontWeight:'700',color:colors.porter,marginTop:7},grid:{flexDirection:'row',flexWrap:'wrap',gap:9},card:{width:'48.5%',backgroundColor:colors.surface,borderRadius:radius.medium,padding:15,borderWidth:1,borderColor:colors.border},number:{fontSize:30,fontWeight:'700',color:colors.porter,marginTop:5},label:{fontSize:13,color:colors.muted,marginTop:1},summary:{flexDirection:'row',alignItems:'center',backgroundColor:colors.surfaceSoft,borderRadius:radius.medium,padding:15,marginTop:10,borderWidth:1,borderColor:colors.border},summaryValue:{fontSize:23,fontWeight:'700',color:colors.porter},summaryLabel:{fontSize:12,color:colors.muted,marginTop:1},verticalLine:{width:1,height:40,backgroundColor:colors.border,marginHorizontal:16},section:{fontSize:22,fontWeight:'700',marginTop:20,marginBottom:9},activityBox:{backgroundColor:colors.surface,borderRadius:radius.medium,borderWidth:1,borderColor:colors.border,paddingHorizontal:13},activityRow:{minHeight:48,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border,gap:10},activityRowLast:{borderBottomWidth:0},day:{width:52,fontSize:13,fontWeight:'700',color:colors.porter},activityMetric:{flex:1,flexDirection:'row',alignItems:'center',gap:5},activityText:{fontSize:12,color:colors.muted},pendingRow:{minHeight:58,backgroundColor:colors.surface,borderRadius:radius.medium,borderWidth:1,borderColor:colors.border,padding:12,marginBottom:7,flexDirection:'row',alignItems:'center',gap:10},pendingName:{fontSize:16,fontWeight:'700'},pendingMeta:{fontSize:12,color:colors.muted,marginTop:2},daysBadge:{paddingHorizontal:10,paddingVertical:6,borderRadius:radius.pill,backgroundColor:colors.surfaceSoft},daysText:{fontSize:12,fontWeight:'700',color:colors.warning},ocrBox:{flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderRadius:radius.medium,padding:16,borderWidth:1,borderColor:colors.border},ocrValue:{fontSize:26,fontWeight:'700',color:colors.porter},auditLink:{minHeight:64,backgroundColor:colors.porterSoft,borderRadius:radius.medium,borderWidth:1,borderColor:colors.border,padding:13,marginTop:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},auditLeft:{flexDirection:'row',alignItems:'center',gap:10,flex:1},auditTitle:{fontSize:16,fontWeight:'700'},auditHint:{fontSize:12,color:colors.muted,marginTop:2},note:{fontSize:13,lineHeight:19,color:colors.muted,marginTop:12}
 });}
