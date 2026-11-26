@@ -107,7 +107,7 @@ export async function recalcularCandidatosOCR(
 ) {
   if (!condominioId) throw new Error('A conta da portaria ainda não está vinculada a um condomínio.');
 
-  const snap = await getDocs(query(collection(db, 'usuarios'), where('condominioId', '==', condominioId)));
+  const snap = await getDocs(query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', condominioId)));
   return snap.docs
     .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as any))
     .filter(m => m.tipo === 'morador')
@@ -116,7 +116,6 @@ export async function recalcularCandidatosOCR(
       nome: m.nome || '',
       email: m.email || '',
       telefone: m.telefone || '',
-      cpf: m.cpf || '',
       bloco: m.bloco || '',
       apartamento: m.apartamento || '',
       tipo: 'morador' as const,
@@ -126,8 +125,8 @@ export async function recalcularCandidatosOCR(
       fotoPerfil: m.fotoPerfil || '',
       score: calcularCompatibilidadeOCR(dados, m, textoBruto),
     }))
-    .filter(c => c.score >= 0.35)
-    .sort((a, b) => b.score - a.score)
+    .filter(c => c.score > 0)
+    .sort((a, b) => b.score - a.score || a.nome.localeCompare(b.nome, 'pt-BR'))
     .slice(0, 5);
 }
 

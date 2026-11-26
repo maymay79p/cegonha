@@ -71,6 +71,11 @@ export type ResultadoOCR = {
   texto: string;
   nome?: string | null;
   cpf?: string | null;
+  cep?: string | null;
+  rua?: string | null;
+  numero?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
   bloco?: string | null;
   apartamento?: string | null;
   candidatos: CandidatoOCR[];

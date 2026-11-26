@@ -34,7 +34,7 @@ BLOCO: A
 APARTAMENTO: 203
 `, {
   nome: 'Maria Eduarda da Silva',
-  cpf: '123.456.789-09',
+  cpf: null,
   bloco: 'A',
   apartamento: '203',
 });
@@ -46,7 +46,7 @@ BL. B
 AP. 404
 `, {
   nome: 'João Pedro Souza',
-  cpf: '987.654.321-00',
+  cpf: null,
   bloco: 'B',
   apartamento: '404',
 });
@@ -62,7 +62,7 @@ APT
 1205
 `, {
   nome: 'Ana Clara Ribeiro',
-  cpf: '111.222.333-44',
+  cpf: null,
   bloco: '2',
   apartamento: '1205',
 });
@@ -77,20 +77,20 @@ CPF: 222.333.444-55
 BL C APTO 502
 `, {
   nome: 'Carla Mendes Ferreira',
-  cpf: '222.333.444-55',
+  cpf: null,
   bloco: 'C',
   apartamento: '502',
 });
 
-caso('remetente isolado ainda reconhece nome contextual', `
+caso('remetente isolado não é destinatário', `
 REMETENTE:
 Carlos Henrique Moraes
 CPF: 333.444.555-66
 BL: D
 APTO: 77
 `, {
-  nome: 'Carlos Henrique Moraes',
-  cpf: '333.444.555-66',
+  nome: null,
+  cpf: null,
   bloco: 'D',
   apartamento: '77',
 });
@@ -102,7 +102,7 @@ BLC E
 UNID 908
 `, {
   nome: 'Pedro Lucas Martins',
-  cpf: '444.555.666-77',
+  cpf: null,
   bloco: 'E',
   apartamento: '908',
 });
@@ -113,7 +113,7 @@ CPF: 555.666.777-88
 BL/AP: F/303
 `, {
   nome: 'Luiza Rocha Alves',
-  cpf: '555.666.777-88',
+  cpf: null,
   bloco: 'F',
   apartamento: '303',
 });
@@ -129,7 +129,7 @@ APTO
 12B
 `, {
   nome: 'Rafael de Lima Costa',
-  cpf: '666.777.888-99',
+  cpf: null,
   bloco: 'G',
   apartamento: '12B',
 });
@@ -141,7 +141,7 @@ TORRE: 3
 AP: 1001
 `, {
   nome: 'Bianca Souza Lopes',
-  cpf: '123.456.789-09',
+  cpf: null,
   bloco: '3',
   apartamento: '1001',
 });
@@ -185,19 +185,19 @@ assert.ok(scoreCorreto >= 0.7, `Compatibilidade esperada >= 0.7, recebida ${scor
 // deve considerar os valores corrigidos, sem depender do texto bruto antigo.
 const dadosCorrigidos = {
   nome: 'Ana Clara Ribeiro',
-  cpf: '111.222.333-44',
+  cpf: null,
   bloco: '2',
   apartamento: '1205',
 };
 const scoreCorrigidoCerto = calcularCompatibilidadeOCR(dadosCorrigidos, {
   nome: 'Ana Clara Ribeiro',
-  cpf: '11122233344',
+  cpf: null,
   bloco: '2',
   apartamento: '1205',
 }, '');
 const scoreCorrigidoErrado = calcularCompatibilidadeOCR(dadosCorrigidos, {
   nome: 'Ana Paula Martins',
-  cpf: '99988877766',
+  cpf: null,
   bloco: '4',
   apartamento: '305',
 }, '');
@@ -205,3 +205,12 @@ assert.ok(scoreCorrigidoCerto > 0.95, `Correção manual deveria produzir compat
 assert.ok(scoreCorrigidoCerto > scoreCorrigidoErrado, 'Após editar os dados, o morador corrigido deve liderar o ranking.');
 
 console.log('Parser OCR validado: abreviações, recebedor/remetente, CPF, bloco, apartamento, correção manual e ranking de morador.');
+
+caso('endereço completo do destinatário', `DESTINATÁRIO: Maria da Silva
+Rua das Flores, 150
+BLOCO A APTO 203
+CEP 96400-000
+Bagé - RS
+CPF 123.456.789-09`, {nome:'Maria da Silva',rua:'Rua das Flores',numero:'150',cep:'96400-000',cidade:'Bagé',estado:'RS',cpf:null,bloco:'A',apartamento:'203'});
+assert.ok(calcularCompatibilidadeOCR({nome:'Maria da Silva',bloco:'B',apartamento:'999'},{nome:'Maria da Silva',bloco:'A',apartamento:'203'})>0);
+assert.ok(calcularCompatibilidadeOCR({nome:'',bloco:'B',apartamento:'203'},{nome:'Maria da Silva',bloco:'A',apartamento:'203'})>0);

@@ -240,8 +240,7 @@ service cloud.firestore {
             ))
         );
       allow read: if logado() && (
-        request.auth.uid == uid ||
-        (porteiro() && mesmoCondominio(resource.data.get('condominioId', '')))
+        request.auth.uid == uid
       );
       allow update: if logado()
         && request.auth.uid == uid

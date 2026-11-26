@@ -34,7 +34,7 @@ export default function EncomendaForm({ navigation, route }: any) {
       setMoradores([]);
       return;
     }
-    const q = query(collection(db, 'usuarios'), where('condominioId', '==', perfil.condominioId));
+    const q = query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', perfil.condominioId));
     return onSnapshot(q, snap => {
       const lista = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
@@ -137,11 +137,11 @@ export default function EncomendaForm({ navigation, route }: any) {
 
     {selecionado ? <View style={styles.selected}>
       <View style={styles.avatar}><Text style={styles.avatarText}>{(selecionado.nome||'M')[0].toUpperCase()}</Text></View>
-      <View style={{flex:1}}><Text style={styles.name}>{selecionado.nome}</Text><Text style={styles.meta}>CPF {selecionado.cpf||'não informado'} · Bloco {selecionado.bloco||'-'} · Ap. {selecionado.apartamento||'-'}</Text></View>
+      <View style={{flex:1}}><Text style={styles.name}>{selecionado.nome}</Text><Text style={styles.meta}>Bloco {selecionado.bloco||'-'} · Ap. {selecionado.apartamento||'-'}</Text></View>
       <TouchableOpacity onPress={()=>{setSelecionado(null);setPrevisaoSelecionada(null);}}><Text style={styles.change}>Trocar</Text></TouchableOpacity>
     </View> : <>
       <View style={styles.searchRow}><Ionicons name="search-outline" size={19} color={colors.muted}/><TextInput style={styles.searchInput} placeholder="Nome, CPF, bloco, apartamento ou e-mail" value={busca} onChangeText={setBusca} returnKeyType="search"/>{!!busca&&<TouchableOpacity onPress={()=>setBusca('')} accessibilityLabel="Limpar busca"><Ionicons name="close-circle" size={19} color={colors.muted}/></TouchableOpacity>}</View>
-      {!filtrados.length ? <EmptyState icon="search-outline" title="Nenhum morador encontrado" text="Tente nome, CPF, “bloco A”, “apto 203” ou confira se o morador está vinculado ao condomínio."/> : <View style={styles.peopleList}>{filtrados.map(item=><TouchableOpacity key={item.id} style={styles.item} onPress={()=>setSelecionado(item)} accessibilityLabel={`${item.nome}, bloco ${item.bloco || 'não informado'}, apartamento ${item.apartamento || 'não informado'}`}><Text style={styles.name}>{item.nome}</Text><Text style={styles.meta}>CPF {item.cpf||'—'} · Bloco {item.bloco||'-'} · Ap. {item.apartamento||'-'}</Text></TouchableOpacity>)}</View>}
+      {!filtrados.length ? <EmptyState icon="search-outline" title="Nenhum morador encontrado" text="Tente nome, “bloco A”, “apto 203” ou confira se o morador está vinculado ao condomínio."/> : <View style={styles.peopleList}>{filtrados.map(item=><TouchableOpacity key={item.id} style={styles.item} onPress={()=>setSelecionado(item)} accessibilityLabel={`${item.nome}, bloco ${item.bloco || 'não informado'}, apartamento ${item.apartamento || 'não informado'}`}><Text style={styles.name}>{item.nome}</Text><Text style={styles.meta}>Bloco {item.bloco||'-'} · Ap. {item.apartamento||'-'}</Text></TouchableOpacity>)}</View>}
     </>}
 
     {!!selecionado && previsoes.length>0 && <View style={styles.forecastBox}>

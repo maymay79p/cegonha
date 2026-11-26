@@ -7,7 +7,6 @@ import { reconhecerEtiqueta, recalcularCandidatosOCR, usandoChaveDemoOCRSpace } 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
-import { formatarCPF, somenteDigitos } from '../utils/validacao';
 import { radius, shadow, ThemeColors } from '../theme';
 
 const LIMITE_UPLOAD_BYTES = 900000;
@@ -56,7 +55,6 @@ export default function OCR({ navigation }: any) {
   const [editandoDados, setEditandoDados] = useState(false);
   const [aplicandoEdicao, setAplicandoEdicao] = useState(false);
   const [nomeEdicao, setNomeEdicao] = useState('');
-  const [cpfEdicao, setCpfEdicao] = useState('');
   const [blocoEdicao, setBlocoEdicao] = useState('');
   const [apartamentoEdicao, setApartamentoEdicao] = useState('');
   const [tipoTexto, setTipoTexto] = useState<'impresso'|'manuscrito'>('impresso');
@@ -78,7 +76,6 @@ export default function OCR({ navigation }: any) {
     setEditandoDados(false);
     setAplicandoEdicao(false);
     setNomeEdicao('');
-    setCpfEdicao('');
     setBlocoEdicao('');
     setApartamentoEdicao('');
   }
@@ -139,7 +136,6 @@ export default function OCR({ navigation }: any) {
   function abrirEdicao() {
     if (!resultado) return;
     setNomeEdicao(String(resultado.nome || ''));
-    setCpfEdicao(formatarCPF(String(resultado.cpf || '')));
     setBlocoEdicao(String(resultado.bloco || ''));
     setApartamentoEdicao(String(resultado.apartamento || ''));
     setEditandoDados(true);
@@ -148,7 +144,6 @@ export default function OCR({ navigation }: any) {
   function cancelarEdicao() {
     setEditandoDados(false);
     setNomeEdicao('');
-    setCpfEdicao('');
     setBlocoEdicao('');
     setApartamentoEdicao('');
   }
@@ -157,15 +152,10 @@ export default function OCR({ navigation }: any) {
     if (!resultado || !perfil?.condominioId || aplicandoEdicao) return;
 
     const nome = nomeEdicao.replace(/\s+/g, ' ').trim();
-    const cpfDigitos = somenteDigitos(cpfEdicao);
-    const cpf = cpfDigitos ? formatarCPF(cpfDigitos) : '';
     const bloco = blocoEdicao.trim().toUpperCase();
     const apartamento = apartamentoEdicao.trim().toUpperCase();
 
-    if (cpfDigitos && cpfDigitos.length !== 11) {
-      return Alert.alert('CPF incompleto', 'Informe os 11 dígitos do CPF ou deixe o campo vazio para usar os outros dados reconhecidos.');
-    }
-    if (!nome && !cpf && !bloco && !apartamento) {
+    if (!nome && !bloco && !apartamento) {
       return Alert.alert('Dados reconhecidos', 'Mantenha pelo menos um dado para recalcular os moradores mais prováveis.');
     }
 
@@ -173,7 +163,7 @@ export default function OCR({ navigation }: any) {
       setAplicandoEdicao(true);
       const dadosCorrigidos = {
         nome: nome || null,
-        cpf: cpf || null,
+        cpf: null,
         bloco: bloco || null,
         apartamento: apartamento || null,
       };
@@ -204,11 +194,11 @@ export default function OCR({ navigation }: any) {
       topCandidatoId: top?.id || '',
       topScore: top?.score || 0,
       nomeDetectado: resultado?.nome || '',
-      cpfDetectado: resultado?.cpf || '',
+      cpfDetectado: '',
       blocoDetectado: resultado?.bloco || '',
       apartamentoDetectado: resultado?.apartamento || '',
       reconheceuNome: !!resultado?.nome,
-      reconheceuCpf: !!resultado?.cpf,
+      reconheceuCpf: false,
       reconheceuBloco: !!resultado?.bloco,
       reconheceuApartamento: !!resultado?.apartamento,
     };
@@ -234,11 +224,11 @@ export default function OCR({ navigation }: any) {
       </TouchableOpacity>
     </View>
     <Text style={styles.condo}>{perfil.condominioNome || 'Condomínio'}{perfil.condominioCodigo ? ` · ${perfil.condominioCodigo}` : ''}</Text>
-    <Text style={styles.help}>Fotografe a etiqueta inteira. O Cegonha envia uma versão comprimida ao OCR.Space, recebe o texto e cruza nome, CPF, bloco e apartamento com os moradores do condomínio.</Text>
+    <Text style={styles.help}>Fotografe os dados do destinatário.</Text>
 
     <View style={styles.privacyCard}>
       <Ionicons name="shield-checkmark-outline" size={19} color={colors.success}/>
-      <Text style={styles.privacyText}>A foto não é salva no Firestore nem anexada à encomenda, mas uma cópia comprimida é enviada por HTTPS ao serviço externo OCR.Space para realizar o reconhecimento. O texto bruto retornado não é persistido pelo Cegonha. Evite fotografar áreas da etiqueta que não sejam necessárias para identificar a encomenda.</Text>
+      <Text style={styles.privacyText}>A imagem é enviada ao OCR.Space; não é armazenada no Firestore. Evite fotografar dados desnecessários.</Text>
     </View>
 
     {chaveDemo && <View style={styles.demoCard}>
@@ -271,15 +261,13 @@ export default function OCR({ navigation }: any) {
 
       {!editandoDados ? <>
         <View style={styles.dataBox}><Text style={styles.dataLabel}>Nome</Text><Text style={styles.dataValue}>{resultado.nome || 'Não identificado'}</Text></View>
-        <View style={styles.dataBox}><Text style={styles.dataLabel}>CPF</Text><Text style={styles.dataValue}>{resultado.cpf || 'Não identificado'}</Text></View>
+        {(['cep','rua','numero','cidade','estado'] as const).map(campo=><View key={campo} style={styles.dataBox}><Text style={styles.dataLabel}>{({cep:'CEP',rua:'Rua',numero:'Número',cidade:'Cidade',estado:'Estado'})[campo]}</Text><Text style={styles.dataValue}>{resultado[campo] || '—'}</Text></View>)}
         <View style={styles.dataGrid}><View style={styles.dataBox}><Text style={styles.dataLabel}>Bloco</Text><Text style={styles.dataValue}>{resultado.bloco || '—'}</Text></View><View style={styles.dataBox}><Text style={styles.dataLabel}>Apartamento</Text><Text style={styles.dataValue}>{resultado.apartamento || '—'}</Text></View></View>
         <TouchableOpacity style={styles.editDataButton} onPress={abrirEdicao}><Ionicons name="create-outline" size={18} color={colors.porter}/><Text style={styles.editDataText}>Editar dados reconhecidos</Text></TouchableOpacity>
       </> : <View style={styles.editPanel}>
-        <View style={styles.editHeader}><View style={{flex:1}}><Text style={styles.editTitle}>Corrigir leitura</Text><Text style={styles.editHelp}>A correção vale apenas para esta leitura e recalcula a lista de moradores. Ela não altera o cadastro da pessoa.</Text></View><Ionicons name="create-outline" size={21} color={colors.porter}/></View>
+        <View style={styles.editHeader}><View style={{flex:1}}><Text style={styles.editTitle}>Corrigir leitura</Text><Text style={styles.editHelp}>Revise os dados antes de confirmar.</Text></View><Ionicons name="create-outline" size={21} color={colors.porter}/></View>
         <Text style={styles.editLabel}>Nome / morador</Text>
         <TextInput style={styles.editInput} value={nomeEdicao} onChangeText={setNomeEdicao} placeholder="Nome reconhecido" autoCapitalize="words" maxLength={80}/>
-        <Text style={styles.editLabel}>CPF</Text>
-        <TextInput style={styles.editInput} value={cpfEdicao} onChangeText={valor=>setCpfEdicao(formatarCPF(valor))} placeholder="000.000.000-00" keyboardType="numeric" maxLength={14}/>
         <View style={styles.editGrid}>
           <View style={{flex:1}}><Text style={styles.editLabel}>Bloco / torre</Text><TextInput style={styles.editInput} value={blocoEdicao} onChangeText={setBlocoEdicao} placeholder="A" autoCapitalize="characters" maxLength={10}/></View>
           <View style={{flex:1}}><Text style={styles.editLabel}>Apartamento</Text><TextInput style={styles.editInput} value={apartamentoEdicao} onChangeText={setApartamentoEdicao} placeholder="203" autoCapitalize="characters" maxLength={10}/></View>
@@ -290,9 +278,9 @@ export default function OCR({ navigation }: any) {
         </View>
       </View>}
 
-      <Text style={styles.section}>Moradores mais prováveis</Text>
-      {resultado.candidatos.map((m:any,index:number)=><TouchableOpacity key={m.id} style={[styles.candidate,index===0&&styles.candidateTop]} onPress={()=>selecionar(m)} disabled={editandoDados}><View style={{flex:1}}><Text style={styles.name}>{m.nome}</Text><Text style={styles.meta}>CPF {m.cpf || '—'} · Bloco {m.bloco || '-'} · Ap. {m.apartamento || '-'}</Text></View><Text style={styles.scoreNumber}>{Math.round(m.score*100)}%</Text></TouchableOpacity>)}
-      {!resultado.candidatos.length && <Text style={styles.none}>Nenhuma correspondência segura foi encontrada. Edite os dados reconhecidos ou procure o morador manualmente.</Text>}
+      <Text style={styles.section}>Moradores mais prováveis — confirme antes de registrar</Text>
+      {resultado.candidatos.map((m:any,index:number)=><TouchableOpacity key={m.id} style={[styles.candidate,index===0&&styles.candidateTop]} onPress={()=>selecionar(m)} disabled={editandoDados}><View style={{flex:1}}><Text style={styles.name}>{m.nome}</Text><Text style={styles.meta}>Bloco {m.bloco || '-'} · Ap. {m.apartamento || '-'}</Text></View><Text style={styles.scoreNumber}>{index===0?'Mais provável · ':''}{Math.round(m.score*100)}%</Text></TouchableOpacity>)}
+      {!resultado.candidatos.length && <Text style={styles.none}>Nenhuma correspondência. Busque manualmente.</Text>}
       <TouchableOpacity style={[styles.manual,editandoDados&&{opacity:.45}]} onPress={()=>selecionar(undefined)} disabled={editandoDados}><Ionicons name="search-outline" size={18} color={colors.porter}/><Text style={styles.manualText}>Corrigir ou buscar morador manualmente</Text></TouchableOpacity>
       <TouchableOpacity style={[styles.discard,editandoDados&&{opacity:.45}]} onPress={confirmarDescarte} disabled={editandoDados}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.discardText}>Descartar leitura inteira</Text></TouchableOpacity>
     </View>}

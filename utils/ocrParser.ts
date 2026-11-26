@@ -1,6 +1,11 @@
 export type DadosEtiquetaOCR = {
   nome: string | null;
-  cpf: string | null;
+  cpf?: string | null;
+  cep?: string | null;
+  rua?: string | null;
+  numero?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
   bloco: string | null;
   apartamento: string | null;
 };
@@ -280,19 +285,28 @@ function nomeFallback(linhas: string[]) {
 }
 
 export function extrairDadosEtiqueta(texto: string): DadosEtiquetaOCR {
-  const linhas = texto.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
-
-  // Prioriza sempre destinatário/recebedor/morador. Se a etiqueta só trouxer
-  // "Remetente", ainda entende que a linha logo abaixo é um nome; se os dois
-  // papéis existirem, o remetente nunca substitui o destinatário.
+  const todas = texto.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+  const indiceDestino = todas.findIndex(l => detectarRotulo(l, ALIASES_NOME_DESTINO).encontrou);
+  const indiceRemetente = todas.findIndex(l => detectarRotulo(l, ALIASES_REMETENTE).encontrou);
+  const linhas = indiceDestino >= 0
+    ? todas.slice(indiceDestino, indiceRemetente > indiceDestino ? indiceRemetente : undefined)
+    : todas;
+  const destino = linhas.join('\n');
   let nome = extrairNomePorRotulo(linhas, ALIASES_NOME_DESTINO);
-  if (!nome) nome = extrairNomePorRotulo(linhas, ALIASES_REMETENTE);
-  if (!nome) nome = nomeFallback(linhas);
-
-  const cpf = extrairCpf(linhas, texto);
-  const { bloco, apartamento } = extrairBlocoApartamento(linhas, texto);
-
-  return { nome, cpf, bloco, apartamento };
+  if (!nome && indiceRemetente < 0) nome = nomeFallback(linhas);
+  const { bloco, apartamento } = extrairBlocoApartamento(linhas, destino);
+  const cepMatch = destino.match(/\b\d{5}-?\d{3}\b/);
+  const cep = cepMatch ? cepMatch[0].replace(/(\d{5})-?(\d{3})/, '$1-$2') : null;
+  const endereco = linhas.find(l => /^(?:(?:endere[cç]o|logradouro)\s*[:\-]?\s*)?(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+/i.test(l)) || '';
+  const limpo = endereco.replace(/^(?:endere[cç]o|logradouro)\s*[:\-]?\s*/i,'');
+  const numeroMatch = limpo.match(/(?:,\s*|\bn[º°o.]?\s*|\s)(\d{1,6})(?=\s*(?:[,;\-]|$|bloco|apto|apartamento))/i);
+  const rua = (numeroMatch ? limpo.slice(0,numeroMatch.index).replace(/[,;\s]+$/,'') : limpo.split(/[,;]/)[0]).trim() || null;
+  const numero = numeroMatch?.[1] || destino.match(/\b(?:n[uú]mero|n[º°])\s*[:.]?\s*(\d{1,6})/i)?.[1] || null;
+  const uf = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO';
+  const local = linhas.map(l=>l.match(new RegExp('^(?:cidade\\s*[:\\-]?\\s*)?([A-Za-zÀ-ÿ ]{3,60})\\s*[-/,]\\s*('+uf+')\\b','i'))).find(Boolean);
+  const cidade = local?.[1]?.trim() || destino.match(/(?:^|\n)cidade\s*[:\-]?\s*([^\n,;]+)/i)?.[1]?.trim() || null;
+  const estado = local?.[2]?.toUpperCase() || destino.match(new RegExp('(?:estado|UF)\\s*[:\\-]?\\s*('+uf+')\\b','i'))?.[1]?.toUpperCase() || null;
+  return { nome, cpf: null, bloco, apartamento, cep, rua, numero, cidade, estado };
 }
 
 function levenshtein(a: string, b: string) {
@@ -341,12 +355,11 @@ function nomeNoTexto(nome = '', texto = '') {
 export function calcularCompatibilidadeOCR(dados: DadosEtiquetaOCR, morador: any, textoBruto = '') {
   const partes: { valor: number; peso: number }[] = [];
   const nomeExtraido = dados.nome ? similaridadeNomeOCR(dados.nome, morador.nome || '') : 0;
-  const nomeContexto = nomeNoTexto(morador.nome || '', textoBruto);
+  const nomeContexto = dados.nome ? 0 : nomeNoTexto(morador.nome || '', textoBruto);
   const nomeScore = Math.max(nomeExtraido, nomeContexto);
-  if (nomeScore > 0) partes.push({ valor: nomeScore, peso: 0.4 });
-  if (dados.cpf) partes.push({ valor: somenteDigitosOCR(dados.cpf) === somenteDigitosOCR(morador.cpf || '') ? 1 : 0, peso: 0.3 });
-  if (dados.bloco) partes.push({ valor: normalizarOCR(dados.bloco) === normalizarOCR(morador.bloco || '') ? 1 : 0, peso: 0.15 });
-  if (dados.apartamento) partes.push({ valor: normalizarOCR(dados.apartamento) === normalizarOCR(morador.apartamento || '') ? 1 : 0, peso: 0.15 });
+  if (dados.nome || nomeScore > 0) partes.push({ valor: nomeScore >= 0.45 ? nomeScore : 0, peso: 0.55 });
+  if (dados.bloco) partes.push({ valor: normalizarOCR(dados.bloco) === normalizarOCR(morador.bloco || '') ? 1 : 0, peso: 0.10 });
+  if (dados.apartamento) partes.push({ valor: normalizarOCR(dados.apartamento) === normalizarOCR(morador.apartamento || '') ? 1 : 0, peso: 0.35 });
   if (!partes.length) return 0;
   const pesoTotal = partes.reduce((s, p) => s + p.peso, 0);
   return partes.reduce((s, p) => s + p.valor * p.peso, 0) / pesoTotal;

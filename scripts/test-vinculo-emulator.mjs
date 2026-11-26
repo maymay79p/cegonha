@@ -271,8 +271,7 @@ try {
 
   // 7) Fluxo principal: OCR confirmado -> chegada -> aviso -> código -> retirada.
   await entrar(PORTARIA_EMAIL);
-  const perfilPrivadoMorador = await getDoc(doc(db, 'usuarios', moradorUid));
-  assert.equal(perfilPrivadoMorador.exists(), true, 'Portaria do mesmo condomínio pode consultar o perfil privado necessário ao atendimento.');
+  await assert.rejects(getDoc(doc(db, 'usuarios', moradorUid)), e=>String(e?.code||'').includes('permission-denied'), 'Portaria não pode consultar CPF e perfil privado de outro usuário.');
 
   const encomendaInvalidaRef = doc(collection(db, 'encomendas'));
   await assert.rejects(
