@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useFeedback } from '../context/FeedbackContext';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { KeyboardScreen } from '../components/KeyboardScreen';
 import { EmptyState } from '../components/States';
@@ -17,6 +18,7 @@ const LIMITE_DESCRICAO = 300;
 
 export default function EncomendaForm({ navigation, route }: any) {
   const { perfil } = useAuth();
+  const { alert: mostrarAviso } = useFeedback();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const moradorInicial = route?.params?.candidato || route?.params?.morador || null;
@@ -106,18 +108,20 @@ export default function EncomendaForm({ navigation, route }: any) {
         const cabecalho = resultado.notificacaoCriada
           ? 'A encomenda foi registrada e o aviso do morador foi criado.'
           : 'A encomenda foi registrada com sucesso.';
-        Alert.alert(
-          'Chegada registrada',
+        mostrarAviso(
+          'Chegada registrada com ressalvas',
           `${cabecalho}\n\n${resultado.avisos.join('\n')}`,
           [{ text: 'OK', onPress: voltarParaHome }],
+          'warning',
         );
         return;
       }
 
-      Alert.alert(
+      mostrarAviso(
         'Chegada registrada',
-        'A encomenda foi registrada e o aviso do morador já está disponível na conta dele.',
+        'A encomenda foi registrada com sucesso. O morador já pode consultar o aviso na conta dele.',
         [{ text: 'OK', onPress: voltarParaHome }],
+        'success',
       );
     } catch (e:any) {
       const codigo = String(e?.code || '');
