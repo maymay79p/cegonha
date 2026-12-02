@@ -17,3 +17,5 @@ node functions/reparar-diretorio.cjs --apply
 ```
 
 A rotina grava somente UID, nome, perfil, condomínio, bloco e apartamento, com base no perfil atual; não lê nomes em voz alta, não publica documentos pessoais e não modifica usuários, encomendas, solicitações ou dados de autenticação. Não inventa vínculo nem recupera usuários sem perfil. O endereço de contas antigas deve ser preenchido no Perfil; não é possível inferir os dados que nunca foram cadastrados.
+
+A simulação também conta registros do diretório sem perfil correspondente, para análise administrativa. Não apaga dados automaticamente. Perfis inválidos precisam de revisão, e a rotina não cria vínculos por conta própria.

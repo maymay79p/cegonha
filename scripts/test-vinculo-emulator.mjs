@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const modulo={exports:{}};
+const js=ts.transpileModule(fs.readFileSync('services/diretorio.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+new Function('module','exports','require',js)(modulo,modulo.exports,require);
+const {repararMeuDiretorio}=modulo.exports;
 import { deleteApp, initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
   createUserWithEmailAndPassword,
   getAuth,
+  GoogleAuthProvider,
+  signInWithCredential,
   reload,
   sendEmailVerification,
   signInWithEmailAndPassword,
@@ -567,6 +577,57 @@ try {
   restaurar.update(doc(db,'usuarios',moradorUid),{nome:'Morador Teste'});
   restaurar.update(doc(db,'diretorioUsuarios',moradorUid),{nome:'Morador Teste',atualizadoEm:serverTimestamp()});
   await restaurar.commit();
+  // Contas antigas e login federado: token sintético APENAS no emulador.
+  const entrarGoogle=async(sub,email)=>{
+    await signOut(auth);
+    return signInWithCredential(auth,GoogleAuthProvider.credential(JSON.stringify({sub,email,email_verified:true})));
+  };
+  const googleEmail='google-morador@cegonha.test';
+  const google=await entrarGoogle('google-morador-teste',googleEmail);
+  const googleUid=google.user.uid;
+  assert.equal(google.user.emailVerified,true);
+  assert.equal(google.user.providerData.some(p=>p.providerId==='google.com'),true);
+  // Novo perfil Google sem vínculo não é público para o condomínio.
+  await setDoc(doc(db,'usuarios',googleUid),{nome:'  Morador Google  ',email:googleEmail,tipo:'morador',condominioId:'',bloco:null,apartamento:null});
+  await repararMeuDiretorio(db,googleUid);
+  assert.equal((await getDoc(doc(db,'diretorioUsuarios',googleUid))).data()?.bloco,'');
+  await entrar(PORTARIA_EMAIL);
+  assert.equal((await getDocs(consultaPessoas)).size,2,'Pessoa sem vínculo não aparece.');
+  await assert.rejects(getDoc(doc(db,'diretorioUsuarios',googleUid)),e=>String(e?.code||'').includes('permission-denied'));
+  await entrarGoogle('google-morador-teste',googleEmail);
+  assert.equal(auth.currentUser.uid,googleUid,'O retorno ao Google usa a mesma conta.');
+  const req=doc(db,'solicitacoesCondominio',googleUid+'_'+CONDOMINIO_ID);
+  await setDoc(req,{moradorId:googleUid,moradorNome:'Morador Google',email:googleEmail,bloco:'',apartamento:'',condominioId:CONDOMINIO_ID,condominioNome:'Condomínio Teste',condominioCodigo:'G7C-J785',status:'pendente',solicitanteTipo:'morador',criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
+  await entrar(PORTARIA_EMAIL);
+  await updateDoc(req,{status:'aprovada',decididoPorId:portariaUid,decididoPorNome:'Portaria Teste',decididoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
+  await entrarGoogle('google-morador-teste',googleEmail);
+  const ingresso=writeBatch(db);
+  ingresso.update(doc(db,'usuarios',googleUid),{condominioId:CONDOMINIO_ID,condominioNome:'Condomínio Teste',condominioCodigo:'G7C-J785',vinculoSolicitacaoId:req.id,vinculadoEm:serverTimestamp(),bloco:' B ',apartamento:' 202 '});
+  ingresso.update(req,{status:'concluida',concluidaEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
+  await ingresso.commit();
+  await repararMeuDiretorio(db,googleUid);
+  const indiceGoogle=(await getDoc(doc(db,'diretorioUsuarios',googleUid))).data();
+  assert.equal(indiceGoogle.nome,'  Morador Google  ');
+  assert.equal(indiceGoogle.bloco,' B ');
+  assert.equal(indiceGoogle.apartamento,' 202 ');
+  assert.equal((await getDocs(consultaPessoas)).size,3,'Morador Google deve aparecer após reparar diretório antigo.');
+  await entrar(PORTARIA_EMAIL);
+  assert.equal((await getDocs(consultaPessoas)).size,3,'Portaria vê todos os mesmos usuários vinculados.');
+  await assert.rejects(getDoc(doc(db,'usuarios',googleUid)),e=>String(e?.code||'').includes('permission-denied'));
+  await assert.rejects(repararMeuDiretorio(db,googleUid),e=>String(e?.code||'').includes('permission-denied'),'Portaria não pode reconstruir perfil privado alheio.');
+  // Segunda portaria com login Google, em outro condomínio, também tem seu
+  // próprio diretório; sua conta não aparece na lista do primeiro condomínio.
+  const googlePortaria=await entrarGoogle('google-portaria-teste','google-portaria@cegonha.test');
+  const gp=googlePortaria.user.uid;
+  const condoGoogle='GGG1234';
+  await setDoc(doc(db,'condominios',condoGoogle),{nome:'Google Portaria Teste',codigo:condoGoogle,codigoExibicao:'GGG-1234',criadoPor:gp,criadoEm:serverTimestamp()});
+  await setDoc(doc(db,'usuarios',gp),{nome:'Portaria Google',email:googlePortaria.user.email,tipo:'porteiro',condominioId:condoGoogle,condominioNome:'Google Portaria Teste',condominioCodigo:'GGG-1234'});
+  await repararMeuDiretorio(db,gp);
+  assert.equal((await getDocs(query(collection(db,'diretorioUsuarios'),where('condominioId','==',condoGoogle)))).size,1);
+  await assert.rejects(getDocs(consultaPessoas),e=>String(e?.code||'').includes('permission-denied'));
+  await entrar(MORADOR_EMAIL);
+  assert.equal((await getDocs(consultaPessoas)).size,3);
+  console.log('Login Google simulado, diretório legado, lista dos dois perfis e isolamento validados.');
   console.log('Fluxos de vínculo, pessoas, OCR confirmado, encomenda, notificação, retirada segura, mural, denúncia, banimento e isolamento entre condomínios validados com sucesso.');
 } finally {
   await signOut(auth).catch(() => {});

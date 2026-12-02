@@ -9,7 +9,9 @@ initializeApp({projectId:PROJECT,credential:applicationDefault()});
 const db=getFirestore();
 function diretorio(uid,p){
   if(!['morador','porteiro'].includes(p.tipo)||typeof p.nome!=='string'||!p.nome.trim()||typeof p.condominioId!=='string'||!p.condominioId.trim())return null;
-  return {uid,nome:p.nome,tipo:p.tipo,condominioId:p.condominioId,bloco:p.tipo==='morador'?(p.bloco??''):'',apartamento:p.tipo==='morador'?(p.apartamento??''):''};
+  const bloco=p.tipo==='morador'?(p.bloco??''):'',apartamento=p.tipo==='morador'?(p.apartamento??''):'';
+  if(p.nome.length>120||typeof bloco!=='string'||bloco.length>30||typeof apartamento!=='string'||apartamento.length>30)return null;
+  return {uid,nome:p.nome,tipo:p.tipo,condominioId:p.condominioId,bloco,apartamento};
 }
 async function main(){
   const [usuarios,dirs]=await Promise.all([db.collection('usuarios').get(),db.collection('diretorioUsuarios').get()]);
