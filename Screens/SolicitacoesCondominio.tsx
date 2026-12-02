@@ -98,7 +98,7 @@ export default function SolicitacoesCondominio({ navigation }: any) {
   }
   if (perfil?.tipo !== 'porteiro') return null;
   const legados=portariaCriadora&&!segundaPortariaUid?Object.entries(diretorio).filter(([uid,p])=>uid!==perfil.id&&p.tipo==='porteiro'):[];
-  const pendentes = itens.filter(i => i.status === 'pendente' && (i.solicitanteTipo!=='porteiro'||portariaCriadora));
+  const pendentes = itens.filter(i => (i.status === 'pendente' && (i.solicitanteTipo!=='porteiro'||portariaCriadora)) || (portariaCriadora&&i.solicitanteTipo==='porteiro'&&i.status==='aprovada'&&i.moradorId!==segundaPortariaUid));
   const exibidas = pendentes.filter(item => correspondeBusca(montarTextoBuscaPessoa({
     ...item,
     nome: item.moradorNome,
@@ -113,6 +113,7 @@ export default function SolicitacoesCondominio({ navigation }: any) {
       const semVaga=item.solicitanteTipo==='porteiro'&&!!segundaPortariaUid&&segundaPortariaUid!==item.moradorId;
       return <View style={styles.card}>
         <Text style={styles.name}>{diretorio[item.moradorId]?.nome||item.moradorNome}</Text><Text style={styles.meta}>{item.solicitanteTipo === 'porteiro' ? 'Acesso solicitado: Portaria' : `Bloco ${item.bloco || '-'} · Ap. ${item.apartamento || '-'}`}</Text><Text style={styles.meta}>{item.email || ''}</Text>
+        {item.status==='aprovada'&&<Text style={styles.meta}>Aprovação anterior: confirme novamente para reservar a segunda vaga.</Text>}
         {semVaga&&<Text style={[styles.meta,{color:colors.danger}]}>Limite de duas contas atingido. Recuse esta solicitação.</Text>}
         <View style={styles.actions}><TouchableOpacity style={[styles.reject, ocupado && styles.disabled]} onPress={() => decidir(item, 'rejeitada')} disabled={!!processandoId}><Text style={styles.rejectText}>{ocupado ? 'Salvando...' : 'Recusar'}</Text></TouchableOpacity><TouchableOpacity style={[styles.approve, (ocupado||semVaga) && styles.disabled]} onPress={() => decidir(item, 'aprovada')} disabled={!!processandoId||semVaga}><Ionicons name="checkmark" size={18} color={corSobreFundo(colors.porter)} /><Text style={styles.approveText}>{ocupado ? 'Salvando...' : 'Aprovar'}</Text></TouchableOpacity></View>
       </View>;

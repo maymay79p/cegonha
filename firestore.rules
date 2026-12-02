@@ -517,7 +517,9 @@ service cloud.firestore {
         (
           porteiro()
           && mesmoCondominio(resource.data.condominioId)
-          && resource.data.status == 'pendente'
+          && (resource.data.status == 'pendente' ||
+            (resource.data.status == 'aprovada' && resource.data.get('solicitanteTipo','morador') == 'porteiro'
+              && !segundaPortaria(resource.data.condominioId,resource.data.moradorId)))
           && request.resource.data.status in ['aprovada', 'rejeitada']
           && (resource.data.get('solicitanteTipo','morador') != 'porteiro' ||
             (criadorCondominio(resource.data.condominioId) && (request.resource.data.status == 'rejeitada' ||

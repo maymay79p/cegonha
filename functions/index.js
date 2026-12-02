@@ -357,6 +357,14 @@ exports.excluirMinhaConta = onCall({ timeoutSeconds: 300, memory: '512MiB' }, as
 
 
 // Confirmação privilegiada: o cliente não pode gravar a transição de status.
+async function portariaAutorizadaServidor(uid,perfil,tx){
+  if(!perfil||perfil.tipo!=='porteiro'||!perfil.condominioId)return false;
+  const condoRef=db.collection('condominios').doc(perfil.condominioId);
+  const vagaRef=db.collection('portariasCondominio').doc(perfil.condominioId);
+  const [condo,vaga]=await Promise.all([tx?tx.get(condoRef):condoRef.get(),tx?tx.get(vagaRef):vagaRef.get()]);
+  return condo.data()?.criadoPor===uid||vaga.data()?.segundoUid===uid;
+}
+
 exports.confirmarRetiradaSegura = onCall(async request => {
   const uid = request.auth?.uid;
   if (!uid || request.auth.token.email_verified !== true) throw new HttpsError('unauthenticated','Confirme o e-mail e entre novamente.');
@@ -373,6 +381,7 @@ exports.confirmarRetiradaSegura = onCall(async request => {
     const [p,e,i] = await Promise.all([tx.get(perfilRef),tx.get(ref),tx.get(interacao)]);
     const perfil=p.data(), encomenda=e.data();
     if (!perfil || perfil.tipo!=='porteiro' || !perfil.condominioId || !encomenda || encomenda.condominioId!==perfil.condominioId) throw new HttpsError('permission-denied','Encomenda indisponível.');
+    if(!(await portariaAutorizadaServidor(uid,perfil,tx)))throw new HttpsError('permission-denied','Portaria não autorizada pelo criador do condomínio.');
     if (encomenda.status!=='pendente') return false;
     if (encomenda.codigoRetirada !== codigo) throw new HttpsError('failed-precondition','Código de retirada incorreto.');
     const nome=String(perfil.nome||'');
@@ -393,7 +402,7 @@ exports.lerEtiquetaSegura = onCall({secrets:[OCR_SPACE_API_KEY],timeoutSeconds:4
   const uid=request.auth?.uid;
   if(!uid || request.auth.token.email_verified!==true) throw new HttpsError('unauthenticated','Confirme o e-mail.');
   const perfil=(await db.collection('usuarios').doc(uid).get()).data();
-  if(!perfil || perfil.tipo!=='porteiro' || !perfil.condominioId) throw new HttpsError('permission-denied','Apenas a portaria vinculada pode usar OCR.');
+  if(!(await portariaAutorizadaServidor(uid,perfil)))throw new HttpsError('permission-denied','Apenas a portaria autorizada pode usar OCR.');
   const {imagem,tipoTexto}=request.data||{};
   if(typeof imagem!=='string'||imagem.length>1310000||!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\r\n]+$/.test(imagem)||!['impresso','manuscrito'].includes(tipoTexto)) throw new HttpsError('invalid-argument','Foto inválida ou muito grande.');
   const quota=db.collection('ocrLimites').doc(uid);

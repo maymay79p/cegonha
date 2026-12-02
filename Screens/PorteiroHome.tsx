@@ -15,7 +15,7 @@ import { radius, shadow, ThemeColors } from '../theme';
 function inicioDoDia() { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); }
 
 export default function PorteiroHome({ navigation }: any) {
-  const { perfil } = useAuth();
+  const { perfil, portariaCriadora, segundaPortariaUid } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [encomendas,setEncomendas] = useState<any[]>([]);
@@ -55,7 +55,7 @@ export default function PorteiroHome({ navigation }: any) {
     const unsubSolicitacoes = onSnapshot(
       query(collection(db,'solicitacoesCondominio'), where('condominioId','==',perfil.condominioId)),
       snap => {
-        setSolicitacoes(snap.docs.filter(d=>d.data()?.status==='pendente').length);
+        setSolicitacoes(snap.docs.filter(d=>{const p=d.data();return (p.status==='pendente'&&(p.solicitanteTipo!=='porteiro'||portariaCriadora))||(portariaCriadora&&p.solicitanteTipo==='porteiro'&&p.status==='aprovada'&&p.moradorId!==segundaPortariaUid);}).length);
         prontoSolicitacoes = true;
         concluir();
       },
@@ -63,7 +63,7 @@ export default function PorteiroHome({ navigation }: any) {
     );
 
     return () => { unsubEncomendas(); unsubSolicitacoes(); };
-  }, [perfil?.condominioId, perfil?.id]);
+  }, [perfil?.condominioId, perfil?.id, portariaCriadora, segundaPortariaUid]);
 
   const stats = useMemo(()=>{
     const hoje = inicioDoDia();
