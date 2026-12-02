@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {deleteUser,signOut,type User} from 'firebase/auth';
-import {collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where,writeBatch} from 'firebase/firestore';
+import {doc,getDoc,serverTimestamp,setDoc} from 'firebase/firestore';
+import {removerDadosMorador} from './exclusaoMorador';
 import {auth,db} from '../firebase';
 import {refsIdentificadoresParaExclusao} from './identificadoresUsuarios';
 
@@ -40,25 +41,7 @@ export async function excluirMinhaConta():Promise<{authRemovida:boolean;solicita
     if(!(await getDoc(ref)).exists())await setDoc(ref,{uid,status:'pendente',criadoEm:serverTimestamp()});
     return {authRemovida:false,solicitacao:true};
   }
-  const refs=await refsIdentificadoresParaExclusao(perfil);
-  // Pedidos de vínculo, previsões e avisos pessoais deixam de aparecer. Lotes
-  // pequenos também funcionam no plano Spark. Registros operacionais são mantidos.
-  for(const nome of ['previsoes','solicitacoesCondominio','notificacoes']){
-    const itens=await getDocs(query(collection(db,nome),where('moradorId','==',uid)));
-    for(let i=0;i<itens.docs.length;i+=100){
-      const batch=writeBatch(db);
-      itens.docs.slice(i,i+100).forEach(item=>batch.delete(item.ref));
-      await batch.commit();
-    }
-  }
-  const batch=writeBatch(db);
-  batch.set(doc(db,'contasExcluidas',uid),{uid,condominioId:perfil.condominioId||'',excluidaEm:serverTimestamp()});
-  batch.delete(perfilRef);
-  batch.delete(doc(db,'diretorioUsuarios',uid));
-  batch.delete(doc(db,'enderecosEntrega',uid));
-  batch.delete(doc(db,'fotosPerfil',uid));
-  refs.forEach(ref=>batch.delete(ref));
-  await batch.commit();
+  await removerDadosMorador(db,uid,refsIdentificadoresParaExclusao);
   const authRemovida=await finalizarAutenticacaoExcluida(user);
   return {authRemovida,solicitacao:false};
 }

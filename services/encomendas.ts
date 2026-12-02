@@ -3,6 +3,7 @@ import {
   collection,
   doc,
   getDocs,
+  getDocsFromServer,
   query,
   runTransaction,
   serverTimestamp,
@@ -238,6 +239,12 @@ export async function registrarChegada({ perfil, morador, descricao, ocrMeta, pr
   return { id: encomendaRef.id, notificacaoCriada, avisos };
 }
 
+async function destinatarioExcluido(uid:string,condominioId:string){
+  if(uid==='conta_removida')return true;
+  const marcadores=await getDocsFromServer(query(collection(db,'contasExcluidas'),where('condominioId','==',condominioId),where('uid','==',uid)));
+  return !marcadores.empty;
+}
+
 export async function registrarRetirada(
   encomenda: Encomenda,
   perfil: any,
@@ -255,6 +262,7 @@ export async function registrarRetirada(
   const aviso = doc(db,'notificacoes','retirada_'+encomenda.id);
   const auditoria = doc(db,'auditoria','retirada_'+encomenda.id);
   const recebedor = recebedorNome.trim().slice(0,LIMITE_RECEBEDOR);
+  const excluida=await destinatarioExcluido(encomenda.moradorId,perfil.condominioId);
   try {
     return await runTransaction(db,async tx=>{
       const snap=await tx.get(ref);
@@ -266,7 +274,7 @@ export async function registrarRetirada(
       const nome=textoSeguro(perfil.nome);
       tx.update(ref,{status:'retirada',retiradaEm:serverTimestamp(),retiradaPorId:uid,retiradaPorNome:nome,retiradaRecebedorNome:recebedor,codigoRetiradaConfirmado:true,codigoValidacao:codigo,historico:arrayUnion(evento('retirada','Retirada registrada',uid,nome,recebedor?'Entregue a: '+recebedor:undefined))});
       if(pedido.exists()&&pedido.data().status==='pendente')tx.update(interacao,{status:'confirmada',confirmadaEm:serverTimestamp(),confirmadaPorId:uid,confirmadaPorNome:nome});
-      tx.set(aviso,{destinatarioTipo:'morador',moradorId:atual.moradorId,condominioId:atual.condominioId,encomendaId:encomenda.id,referenciaId:encomenda.id,mensagem:'A retirada da sua encomenda foi registrada pela portaria'+(recebedor?' para '+recebedor:'')+'.',tipo:'retirada',lida:false,criadaEm:serverTimestamp()});
+      if(!excluida)tx.set(aviso,{destinatarioTipo:'morador',moradorId:atual.moradorId,condominioId:atual.condominioId,encomendaId:encomenda.id,referenciaId:encomenda.id,mensagem:'A retirada da sua encomenda foi registrada pela portaria'+(recebedor?' para '+recebedor:'')+'.',tipo:'retirada',lida:false,criadaEm:serverTimestamp()});
       tx.set(auditoria,{encomendaId:encomenda.id,condominioId:atual.condominioId,moradorId:atual.moradorId,alvoNome:atual.moradorNome,atorId:uid,atorNome:nome,acao:'retirada_registrada',detalhe:'Retirada confirmada pela portaria',codigoRetiradaConfirmado:true,criadoEm:serverTimestamp()});
       return true;
     });
@@ -278,6 +286,7 @@ export async function registrarRetirada(
 
 export async function enviarLembreteAtrasado(encomenda: Encomenda, perfil: any) {
   if (perfil?.tipo !== 'porteiro' || !perfil?.condominioId) return false;
+  if(await destinatarioExcluido(encomenda.moradorId,perfil.condominioId))return false;
   const encomendaRef = doc(db, 'encomendas', encomenda.id);
   const notificacaoRef = doc(collection(db, 'notificacoes'));
   const auditoriaRef = doc(collection(db, 'auditoria'));

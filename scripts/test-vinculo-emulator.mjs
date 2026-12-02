@@ -1,16 +1,23 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
-import {createRequire} from 'node:module';
-const require=createRequire(import.meta.url);
-const modulo={exports:{}};
-const js=ts.transpileModule(fs.readFileSync('services/diretorio.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-new Function('module','exports','require',js)(modulo,modulo.exports,require);
-const {repararMeuDiretorio}=modulo.exports;
+async function carregarTS(caminho){
+  const js=ts.transpileModule(fs.readFileSync(caminho,'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+    .replaceAll("'firebase/firestore'",JSON.stringify(import.meta.resolve('firebase/firestore')));
+  return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+}
+const {repararMeuDiretorio}=await carregarTS('services/diretorio.ts');
+const {removerDadosMorador}=await carregarTS('services/exclusaoMorador.ts');
+const {erroNovaSenha}=await carregarTS('utils/senha.ts');
+assert.equal(erroNovaSenha('Teste123!','Teste123!'),'');
+assert.ok(erroNovaSenha('Teste123!','Teste123?'));
+assert.ok(erroNovaSenha('abc','abc'));
+assert.ok(erroNovaSenha('12345678','12345678'));
 import { deleteApp, initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   GoogleAuthProvider,
   signInWithCredential,
@@ -628,6 +635,60 @@ try {
   await assert.rejects(getDocs(consultaPessoas),e=>String(e?.code||'').includes('permission-denied'));
   await entrar(MORADOR_EMAIL);
   assert.equal((await getDocs(consultaPessoas)).size,3);
+  // Exclusão real no Auth Emulator com uma entrega pendente.
+  const negar=e=>String(e?.code||'').includes('permission-denied');
+  await entrar(PORTARIA_EMAIL);
+  const entregaExcluida=doc(collection(db,'encomendas'));
+  const codigoExcluido=doc(db,'codigosRetirada',entregaExcluida.id);
+  const chegadaExcluida=writeBatch(db);
+  chegadaExcluida.set(entregaExcluida,{moradorId:googleUid,moradorNome:'  Morador Google  ',bloco:' B ',apartamento:' 202 ',descricao:'Entrega que deve permanecer',status:'pendente',porteiroId:portariaUid,porteiroNome:'Portaria Teste',condominioId:CONDOMINIO_ID,codigoReferencia:'EXCLUSAO1',codigoPrivado:true,codigoRetiradaConfirmado:false,origem:'manual',recebidaEm:serverTimestamp(),retiradaEm:null,historico:[],lembrete3dEnviado:false});
+  chegadaExcluida.set(codigoExcluido,{codigo:'123456',moradorId:googleUid,condominioId:CONDOMINIO_ID});
+  await chegadaExcluida.commit();
+  await assert.rejects(deleteDoc(doc(db,'usuarios',googleUid)),negar,'Portaria não exclui conta alheia.');
+  await assert.rejects(setDoc(doc(db,'contasExcluidas',googleUid),{uid:googleUid,condominioId:CONDOMINIO_ID,excluidaEm:serverTimestamp()}),negar);
+  await entrarGoogle('google-morador-teste',googleEmail);
+  const identificadorTeste=doc(db,'identificadoresUsuarios','email_teste_exclusao');
+  await setDoc(identificadorTeste,{uid:googleUid,tipo:'email',chave:identificadorTeste.id,atualizadoEm:serverTimestamp()});
+  const previsaoExcluida=doc(collection(db,'previsoes'));
+  await setDoc(previsaoExcluida,{moradorId:googleUid,condominioId:CONDOMINIO_ID,descricao:'Previsão antiga'});
+  await setDoc(doc(db,'fotosPerfil',googleUid),{foto:'teste'});
+  await assert.rejects(deleteDoc(doc(db,'usuarios',googleUid)),negar,'Não pode apagar perfil sem marcador.');
+  await assert.rejects(setDoc(doc(db,'contasExcluidas',googleUid),{uid:googleUid,condominioId:CONDOMINIO_ID,excluidaEm:serverTimestamp()}),negar,'Marcador sozinho não vale.');
+  await removerDadosMorador(db,googleUid,async()=>[identificadorTeste,doc(db,'identificadoresUsuarios','cpf_ausente_exclusao')]);
+  assert.equal((await getDoc(doc(db,'contasExcluidas',googleUid))).exists(),true);
+  await assert.rejects(getDoc(doc(db,'usuarios',googleUid)),negar,'Token antigo não acessa perfil.');
+  await assert.rejects(setDoc(doc(db,'usuarios',googleUid),{nome:'Conta reativada',email:googleEmail,tipo:'morador',condominioId:''}),negar,'Mesmo UID não recria conta.');
+  await assert.rejects(getDoc(codigoExcluido),negar,'Token antigo não lê código privado.');
+  await deleteUser(auth.currentUser);
+  assert.equal(auth.currentUser,null,'Exclusão do Auth retorna à sessão desconectada.');
+  await entrar(PORTARIA_EMAIL);
+  const contaMarcada=(await getDoc(doc(db,'contasExcluidas',googleUid))).data();
+  assert.deepEqual(Object.keys(contaMarcada).sort(),['condominioId','excluidaEm','uid']);
+  const listaDepois=await getDocs(consultaPessoas);
+  assert.equal(listaDepois.size,2);
+  assert.equal(listaDepois.docs.some(d=>d.id===googleUid),false);
+  assert.equal((await getDoc(entregaExcluida)).data()?.status,'pendente','Entrega continua pendente.');
+  assert.equal((await getDocs(query(collection(db,'previsoes'),where('condominioId','==',CONDOMINIO_ID),where('moradorId','==',googleUid)))).size,0);
+  await assert.rejects(getDoc(codigoExcluido),negar,'Portaria não recebe o código privado.');
+  const marcadores=await getDocs(query(collection(db,'contasExcluidas'),where('condominioId','==',CONDOMINIO_ID)));
+  assert.equal(marcadores.size,1);
+  await entrar(OUTRA_PORTARIA_EMAIL);
+  await assert.rejects(getDoc(doc(db,'contasExcluidas',googleUid)),negar);
+  await assert.rejects(getDocs(query(collection(db,'contasExcluidas'),where('condominioId','==',CONDOMINIO_ID))),negar);
+  await entrar(MORADOR_EMAIL);
+  assert.equal((await getDocs(consultaPessoas)).size,2);
+  await assert.rejects(getDoc(doc(db,'contasExcluidas',googleUid)),negar);
+  // Sem condomínio: exclusão também funciona.
+  await signOut(auth);
+  const semCondo=await createUserWithEmailAndPassword(auth,'sem-condominio-excluir@cegonha.test',SENHA);
+  await confirmarEmailNoEmulador(semCondo.user);
+  const semUid=semCondo.user.uid;
+  await setDoc(doc(db,'usuarios',semUid),{nome:'Sem condomínio',email:'sem-condominio-excluir@cegonha.test',tipo:'morador',condominioId:''});
+  await removerDadosMorador(db,semUid,async()=>[]);
+  assert.equal((await getDoc(doc(db,'contasExcluidas',semUid))).data()?.condominioId,'');
+  await deleteUser(auth.currentUser);
+  await entrar(MORADOR_EMAIL);
+  console.log('Confirmação de senha, exclusão autônoma, entrega pendente preservada e isolamento dos marcadores validados.');
   console.log('Login Google simulado, diretório legado, lista dos dois perfis e isolamento validados.');
   console.log('Fluxos de vínculo, pessoas, OCR confirmado, encomenda, notificação, retirada segura, mural, denúncia, banimento e isolamento entre condomínios validados com sucesso.');
 } finally {
