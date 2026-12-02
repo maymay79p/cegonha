@@ -596,8 +596,9 @@ try {
   await assert.rejects(getDoc(doc(db,'diretorioUsuarios',googleUid)),e=>String(e?.code||'').includes('permission-denied'));
   await entrarGoogle('google-morador-teste',googleEmail);
   assert.equal(auth.currentUser.uid,googleUid,'O retorno ao Google usa a mesma conta.');
+  await updateDoc(doc(db,'usuarios',googleUid),{bloco:'',apartamento:''});
   const req=doc(db,'solicitacoesCondominio',googleUid+'_'+CONDOMINIO_ID);
-  await setDoc(req,{moradorId:googleUid,moradorNome:'Morador Google',email:googleEmail,bloco:'',apartamento:'',condominioId:CONDOMINIO_ID,condominioNome:'Condomínio Teste',condominioCodigo:'G7C-J785',status:'pendente',solicitanteTipo:'morador',criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
+  await setDoc(req,{moradorId:googleUid,moradorNome:'  Morador Google  ',email:googleEmail,bloco:'',apartamento:'',condominioId:CONDOMINIO_ID,condominioNome:'Condomínio Teste',condominioCodigo:'G7C-J785',status:'pendente',solicitanteTipo:'morador',criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
   await entrar(PORTARIA_EMAIL);
   await updateDoc(req,{status:'aprovada',decididoPorId:portariaUid,decididoPorNome:'Portaria Teste',decididoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
   await entrarGoogle('google-morador-teste',googleEmail);

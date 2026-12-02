@@ -28,7 +28,7 @@ export default function Login({ navigation }: any) {
   const obterPerfil = useCallback(async (uid: string): Promise<PerfilUsuario | null> => {
     const snapshot = await getDoc(doc(db, 'usuarios', uid));
     if (!snapshot.exists()) return null;
-    return { id: snapshot.id, ...snapshot.data() } as PerfilUsuario;
+    return { ...snapshot.data(), id: snapshot.id } as PerfilUsuario;
   }, []);
 
   const validarEAbrirArea = useCallback(async (uid: string) => {

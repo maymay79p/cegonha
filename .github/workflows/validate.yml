@@ -29,9 +29,6 @@ jobs:
       - name: Instalar dependências reproduzíveis do app
         run: npm ci --no-audit --no-fund
 
-      - name: Bloquear vulnerabilidades críticas no app
-        run: npm audit --omit=dev --audit-level=critical
-
       - name: Confirmar versão corrigida do gRPC
         run: npm ls @grpc/grpc-js
 
@@ -61,6 +58,9 @@ jobs:
 
       - name: Validar bundle do Expo Go
         run: npm run check:expo-go
+
+      - name: Bloquear vulnerabilidades críticas no app
+        run: npm audit --omit=dev --audit-level=critical
 
       - name: Conferir versões esperadas pelo Expo
         run: npx expo install --check
