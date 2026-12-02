@@ -1,3 +1,4 @@
+import {prepararMudancaUnidade} from './unidades';
 import {collection,doc,getDocsFromServer,query,runTransaction,serverTimestamp,where,writeBatch,type Firestore,type DocumentReference} from 'firebase/firestore';
 
 // Remove somente dados do titular; preserva registros operacionais.
@@ -20,6 +21,8 @@ export async function removerDadosMorador(db:Firestore,uid:string,refsIdentifica
     if(!p.exists()||p.data().tipo!=='morador')throw new Error('Perfil indisponível.');
     const perfil=p.data();
     const identificadores=await refsIdentificadores(perfil);
+    const liberarUnidade=await prepararMudancaUnidade(db,tx,uid,perfil,{});
+    liberarUnidade();
     tx.set(doc(db,'contasExcluidas',uid),{uid,condominioId:perfil.condominioId||'',excluidaEm:serverTimestamp()});
     tx.delete(perfilRef);
     tx.delete(doc(db,'diretorioUsuarios',uid));

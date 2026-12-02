@@ -1,3 +1,4 @@
+import {verificarUnidade,UNIDADE_OCUPADA} from '../services/unidades';
 import {PasswordInput} from '../components/PasswordInput';
 import {erroNovaSenha} from '../utils/senha';
 import { corSobreFundo } from '../utils/acessibilidade';
@@ -169,6 +170,7 @@ export default function Register({ route, navigation }: any) {
     if (temCodigoMorador) {
       const condominioMorador = await buscarCondominioPorCodigo(codigoCondominio);
       if (!condominioMorador) throw new Error('Código de condomínio inválido. Confira o código informado.');
+      await verificarUnidade(db,condominioMorador.id,bloco,apartamento,usuarioAutenticado?.uid);
     }
     return condominioPorteiro;
   }
@@ -244,9 +246,17 @@ export default function Register({ route, navigation }: any) {
     }
 
     const perfilCriado = montarPerfil(user, pendente);
+    let unidadeCondominioId='';
+    if(pendente.tipo==='morador'&&pendente.codigoCondominio.trim()){
+      const condominio=await buscarCondominioPorCodigo(pendente.codigoCondominio);
+      if(!condominio)throw new Error('Código de condomínio inválido.');
+      await verificarUnidade(db,condominio.id,pendente.bloco,pendente.apartamento,user.uid);
+      unidadeCondominioId=condominio.id;
+    }
     const { id, ...dadosFirestore } = perfilCriado;
     const dadosUsuario = {
       ...dadosFirestore,
+      ...(unidadeCondominioId?{unidadeCondominioId}:{}),
       emailVerificado:true,
       emailVerificadoEm:serverTimestamp(),
       criadoEm:serverTimestamp(),
@@ -305,6 +315,7 @@ export default function Register({ route, navigation }: any) {
       feedback.notify(mensagemConclusao(dados, resultado.solicitacaoErro), { title:'Cadastro confirmado', tone: resultado.solicitacaoErro ? 'warning' : 'success', durationMs:5200 });
       return true;
     } catch (e:any) {
+      if(e?.message===UNIDADE_OCUPADA){setAguardandoEmail(false);setErroFormulario(e.message);}
       feedback.alert('Não foi possível concluir o cadastro', e?.message || 'Tente novamente em instantes.', undefined, 'danger');
       return false;
     } finally {

@@ -10,6 +10,28 @@ service cloud.firestore {
       return logado() && request.auth.uid == uid && perfil().tipo == 'morador'
         && existsAfter(/databases/$(database)/documents/contasExcluidas/$(uid));
     }
+    function escopoUnidade(p) {
+      return p.get('condominioId','') != '' ? p.condominioId : p.get('unidadeCondominioId','');
+    }
+    function chaveUnidade(p) {
+      return escopoUnidade(p) + '|' + p.bloco.trim().upper() + '|' + p.apartamento.trim().upper();
+    }
+    function unidadeValida(p) {
+      return p.bloco is string && p.apartamento is string
+        && p.bloco.trim().size() > 0 && p.bloco.size() <= 30
+        && p.apartamento.trim().size() > 0 && p.apartamento.size() <= 30
+        && !p.bloco.matches('.*[|/].*') && !p.apartamento.matches('.*[|/].*');
+    }
+    function temReserva(p,uid) {
+      let chave = chaveUnidade(p);
+      return unidadeValida(p)
+        && existsAfter(/databases/$(database)/documents/unidadesOcupadas/$(chave))
+        && getAfter(/databases/$(database)/documents/unidadesOcupadas/$(chave)).data.uid == uid;
+    }
+    function reservaExigida(p) {
+      return p.tipo == 'morador' && escopoUnidade(p) != ''
+        && (p.get('unidadeCondominioId','') != '' || exists(/databases/$(database)/documents/unidadesProntas/$(escopoUnidade(p))));
+    }
     function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
     function porteiro() {
       return logado()
@@ -211,6 +233,43 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Consulta pontual de disponibilidade: sem listagem e sem acesso à
+    // identidade de um ocupante por quem não pertence ao condomínio.
+    match /unidadesProntas/{condominioId} {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if porteiro() && mesmoCondominio(condominioId)
+        && request.resource.data.keys().hasOnly(['pronta'])
+        && request.resource.data.pronta == true;
+    }
+    match /unidadesOcupadas/{chave} {
+      function corresponde(p,d) {
+        return p.tipo == 'morador' && escopoUnidade(p) == d.condominioId
+          && unidadeValida(p) && chave == chaveUnidade(p)
+          && d.bloco == p.bloco.trim().upper() && d.apartamento == p.apartamento.trim().upper();
+      }
+      function dadosValidos() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid','condominioId','bloco','apartamento'])
+          && d.uid is string && d.condominioId is string
+          && exists(/databases/$(database)/documents/condominios/$(d.condominioId))
+          && corresponde(getAfter(/databases/$(database)/documents/usuarios/$(d.uid)).data,d);
+      }
+      allow get: if resource == null || (logado()
+        && (resource.data.uid == request.auth.uid || mesmoCondominio(resource.data.condominioId)));
+      allow list: if false;
+      allow create: if logado() && dadosValidos()
+        && (request.resource.data.uid == request.auth.uid ||
+          (porteiro() && mesmoCondominio(request.resource.data.condominioId)
+            && moradorNoCondominio(request.resource.data.uid,request.resource.data.condominioId)));
+      allow update: if logado() && resource.data.uid == request.auth.uid
+        && request.resource.data == resource.data && dadosValidos();
+      allow delete: if logado() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+          || escopoUnidade(getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data) != resource.data.condominioId
+          || chaveUnidade(getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data) != chave);
+    }
+
     match /identificadoresUsuarios/{id} {
       allow get, list: if false;
       allow create: if logado()
@@ -234,6 +293,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.tipo in ['morador', 'porteiro']
         && request.resource.data.condominioId is string
+        && (!reservaExigida(request.resource.data) || temReserva(request.resource.data,uid))
         && (
           (request.resource.data.tipo == 'morador' && request.resource.data.condominioId == '') ||
           (request.resource.data.tipo == 'porteiro'
@@ -254,8 +314,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'nome','cpf','telefone','telefoneDigitos','bloco','apartamento','atualizadoEm','cep','rua','numero','bairro','cidade','estado',
           'mostrarCodigoCondominio','condominioId','condominioNome','condominioCodigo',
-          'vinculoSolicitacaoId','vinculadoEm'
+          'vinculoSolicitacaoId','vinculadoEm','unidadeCondominioId'
         ])
+        && (!reservaExigida(request.resource.data) ||
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bloco','apartamento','condominioId','unidadeCondominioId'])) || temReserva(request.resource.data,uid))
+        && (request.resource.data.tipo != 'morador' || request.resource.data.condominioId == '' || request.resource.data.get('unidadeCondominioId','') in ['',request.resource.data.condominioId])
         && request.resource.data.nome is string
         && request.resource.data.nome.size() > 0
         && request.resource.data.nome.size() <= 120
@@ -390,6 +453,7 @@ service cloud.firestore {
         && perfil().get('condominioId', '') == ''
         && request.resource.data.moradorId == request.auth.uid
         && request.resource.data.status == 'pendente'
+        && (perfil().tipo != 'morador' || !exists(/databases/$(database)/documents/unidadesProntas/$(request.resource.data.condominioId)) || (perfil().get('unidadeCondominioId','') == request.resource.data.condominioId && temReserva(perfil(),request.auth.uid)))
         && request.resource.data.get('solicitanteTipo', 'morador') == perfil().tipo
         && request.resource.data.condominioId is string
         && request.resource.data.condominioId.size() == 7

@@ -1,3 +1,4 @@
+import {sincronizarUnidadesPortaria} from '../services/unidades';
 import { corSobreFundo } from '../utils/acessibilidade';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -20,6 +21,13 @@ export default function PorteiroHome({ navigation }: any) {
   const [encomendas,setEncomendas] = useState<any[]>([]);
   const [solicitacoes,setSolicitacoes] = useState(0);
   const [loading,setLoading] = useState(true);
+  const [erroUnidades,setErroUnidades]=useState('');
+  useEffect(()=>{
+    if(!perfil?.condominioId)return;
+    let ativo=true;
+    sincronizarUnidadesPortaria(db,perfil.condominioId).then(()=>{if(ativo)setErroUnidades('');}).catch(()=>{if(ativo)setErroUnidades('Não foi possível sincronizar os apartamentos. Confira a conexão e reabra o aplicativo.');});
+    return()=>{ativo=false;};
+  },[perfil?.condominioId]);
 
   useEffect(() => {
     if (!perfil?.condominioId) { setEncomendas([]);setSolicitacoes(0);setLoading(false); return; }
@@ -68,6 +76,7 @@ export default function PorteiroHome({ navigation }: any) {
 
   return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <Text style={styles.eyebrow}>PORTARIA</Text><Text style={styles.title}>Visão de hoje</Text><Text style={styles.condo}>{perfil?.condominioNome || 'Condomínio'}</Text>{!!perfil?.condominioCodigo&&<Text style={{color:colors.muted,fontSize:13,marginTop:-10,marginBottom:15}}>Código: {perfil.condominioCodigo}</Text>}
+    {!!erroUnidades&&<Text style={{color:colors.danger,marginBottom:12}}>{erroUnidades}</Text>}
     {loading ? <LoadingCards count={2}/> : <>
       <View style={styles.grid}>
         <TouchableOpacity style={styles.stat} onPress={()=>navigation.navigate('Encomendas',{filtroInicial:'hoje'})}><Text style={styles.number}>{stats.recebidasHoje}</Text><Text style={styles.statLabel}>Recebidas hoje</Text></TouchableOpacity>

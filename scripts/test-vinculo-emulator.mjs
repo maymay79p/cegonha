@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
-async function carregarTS(caminho){
-  const js=ts.transpileModule(fs.readFileSync(caminho,'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+function fonteTS(caminho){
+  let js=ts.transpileModule(fs.readFileSync(caminho,'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
     .replaceAll("'firebase/firestore'",JSON.stringify(import.meta.resolve('firebase/firestore')));
-  return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+  if(caminho==='services/exclusaoMorador.ts')js=js.replaceAll("'./unidades'",JSON.stringify(fonteTS('services/unidades.ts')));
+  return 'data:text/javascript;base64,'+Buffer.from(js).toString('base64');
 }
+const carregarTS=caminho=>import(fonteTS(caminho));
 const {repararMeuDiretorio}=await carregarTS('services/diretorio.ts');
 const {removerDadosMorador}=await carregarTS('services/exclusaoMorador.ts');
 const {erroNovaSenha}=await carregarTS('utils/senha.ts');

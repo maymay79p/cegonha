@@ -1,3 +1,4 @@
+import {reservarUnidade} from './unidades';
 import { normalizarEndereco } from '../utils/endereco';
 import {
   collection,
@@ -73,6 +74,7 @@ export async function solicitarVinculoPorCodigo({
     throw new Error('Código de condomínio inválido. Confira o código e tente novamente.');
   }
 
+  if(solicitanteTipo==='morador')await reservarUnidade(db,moradorId,condominio.id,bloco,apartamento);
   const id = idSolicitacaoVinculo(moradorId, condominio.id);
   const ref = doc(db, 'solicitacoesCondominio', id);
   const atual = await buscarSolicitacaoExistenteDoMorador(moradorId, condominio.id);
@@ -148,6 +150,7 @@ export async function concluirVinculoAprovado({
   const perfilSnap = await getDoc(usuarioRef);
   if (!perfilSnap.exists()) throw new Error('Perfil não encontrado.');
   const dados = perfilSnap.data();
+  if(dados.tipo==='morador')await reservarUnidade(db,moradorId,solicitacao.condominioId,dados.bloco,dados.apartamento);
   const batch = writeBatch(db);
   batch.update(usuarioRef, {
     condominioId: solicitacao.condominioId,

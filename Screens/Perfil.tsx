@@ -82,6 +82,10 @@ export default function Perfil({ navigation }: any) {
     if (!validarTelefoneBR(telefone)) return setErroDados('Informe um telefone brasileiro válido com DDD.');
     if (perfil.tipo === 'morador' && !enderecoValido(endereco)) return setErroDados('Preencha CEP, rua, número, bairro, cidade e UF válidos.');
     if (perfil.tipo === 'morador' && (!bloco.trim() || !apartamento.trim())) return setErroDados('Informe bloco e apartamento.');
+    if(perfil.tipo==='morador'&&!perfil.condominioId&&['pendente','aprovada'].includes(solicitacao?.status||'')&&
+      (bloco.trim().toUpperCase()!==String(perfil.bloco||'').trim().toUpperCase()||apartamento.trim().toUpperCase()!==String(perfil.apartamento||'').trim().toUpperCase())){
+      return setErroDados('Aguarde a decisão da portaria antes de alterar o bloco ou apartamento do pedido em andamento.');
+    }
     try {
       setSalvando(true);
       const cpfNovo = somenteDigitos(cpf);

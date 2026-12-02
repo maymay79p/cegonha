@@ -1,3 +1,4 @@
+import {prepararMudancaUnidade} from './unidades';
 import { dadosDiretorio,repararMeuDiretorio } from './diretorio';
 import * as Crypto from 'expo-crypto';
 import { doc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -88,6 +89,8 @@ export async function salvarCadastroComIdentificadores(params: {
 
   try {
     await runTransaction(db, async transaction => {
+      const aplicarUnidade=await prepararMudancaUnidade(db,transaction,params.uid,{},dadosCompletos);
+      aplicarUnidade();
       transaction.set(cpfRef, {
         uid: params.uid,
         tipo: 'cpf',
@@ -161,6 +164,8 @@ export async function atualizarPerfilComIdentificadores(params: {
         telefoneDigitos: telefoneNovo,
       };
 
+      const aplicarUnidade=await prepararMudancaUnidade(db,transaction,params.uid,atual,atualizados);
+      aplicarUnidade();
       transaction.set(novos.cpfRef, {
         uid: params.uid,
         tipo: 'cpf',
