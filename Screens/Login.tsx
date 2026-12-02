@@ -66,10 +66,6 @@ export default function Login({ navigation }: any) {
     } finally { setLoading(false); }
   }
 
-  const entrarComGoogle = useCallback(async (uid: string) => {
-    await validarEAbrirArea(uid);
-  }, [validarEAbrirArea]);
-
   const ocupado = loading;
   return <KeyboardScreen contentContainerStyle={styles.container}>
     <View style={styles.topActions}>
@@ -101,7 +97,7 @@ export default function Login({ navigation }: any) {
       <TouchableOpacity style={[styles.button, ocupado && styles.disabled, tipo === 'porteiro' && styles.buttonPorter]} onPress={entrar} disabled={ocupado}><Text style={[styles.buttonText,{color:corSobreFundo(tipo==='porteiro'?colors.porter:colors.accent)}]}>{loading ? 'Entrando...' : 'Entrar'}</Text><Ionicons name="arrow-forward" size={18} color={corSobreFundo(tipo==='porteiro'?colors.porter:colors.accent)} /></TouchableOpacity>
       <TouchableOpacity onPress={() => navigation.navigate('RecuperaSenha')} disabled={ocupado}><Text style={styles.linkSoft}>Esqueci minha senha</Text></TouchableOpacity>
       <View style={styles.divider}><View style={styles.line}/><Text style={styles.ou}>ou</Text><View style={styles.line}/></View>
-      <GoogleSignInButton tipo={tipo} disabled={ocupado} onSignedIn={entrarComGoogle}/>
+      <GoogleSignInButton tipo={tipo} disabled={ocupado}/>
     </View>
 
     <TouchableOpacity style={styles.createLink} onPress={() => navigation.navigate('Register', { tipoInicial: tipo })} disabled={ocupado}><Text style={styles.createText}>Ainda não tem conta? </Text><Text style={styles.createStrong}>Criar cadastro</Text></TouchableOpacity>

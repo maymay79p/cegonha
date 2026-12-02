@@ -1,6 +1,6 @@
 # Pessoas antigas ausentes do diretório
 
-Somente pessoas com vínculo concluído e perfil válido devem aparecer. A versão atual sincroniza o diretório no cadastro, na edição do perfil, no vínculo e no login. Para contas antigas, entrar novamente com cada uma é suficiente quando o perfil está válido.
+Somente pessoas com vínculo concluído e perfil válido devem aparecer. A versão atual sincroniza o diretório no cadastro, na edição do perfil, no vínculo e no login. Contas antigas são reparadas ao entrar novamente ou tocar em atualizar na tela Pessoas, desde que o perfil esteja válido e as regras atuais estejam publicadas. Para reparar todas sem exigir que cada pessoa entre, use a rotina administrativa abaixo. A lista não inclui pessoas cuja entrada ainda está pendente ou que não concluíram o vínculo.
 
 Se houver muitas contas antigas, o proprietário do projeto pode reconstruir os registros mínimos com a rotina local, sem publicar Cloud Functions, sem faturamento e sem expor o CPF. Utilize o Google Cloud CLI com a conta que tem acesso administrativo ao Firestore (não compartilhe credenciais):
 

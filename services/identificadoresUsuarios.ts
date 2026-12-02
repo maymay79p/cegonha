@@ -33,19 +33,12 @@ function normalizarEmail(valor: unknown) {
   return String(valor || '').trim().toLowerCase();
 }
 
-function textoCurto(valor: unknown, limite: number) {
-  return String(valor || '').trim().slice(0, limite);
-}
-
-function dadosDiretorio(uid: string, dados: DadosUsuario): DadosDiretorioUsuario {
-  return {
-    uid,
-    nome: textoCurto(dados?.nome, 120),
-    tipo: dados?.tipo === 'porteiro' ? 'porteiro' : 'morador',
-    condominioId: textoCurto(dados?.condominioId, 32),
-    bloco: dados?.tipo === 'morador' ? textoCurto(dados?.bloco, 30) : '',
-    apartamento: dados?.tipo === 'morador' ? textoCurto(dados?.apartamento, 30) : '',
-  };
+// O diretório deve reproduzir os campos do perfil exatamente. Normalizar ou
+// truncar apenas a cópia faz as regras recusarem cadastros antigos.
+function dadosDiretorio(uid:string,dados:DadosUsuario):DadosDiretorioUsuario {
+  return {uid,nome:dados.nome,tipo:dados.tipo,condominioId:dados.condominioId??'',
+    bloco:dados.tipo==='morador'?(dados.bloco??''):'',
+    apartamento:dados.tipo==='morador'?(dados.apartamento??''):''};
 }
 
 async function idIdentificador(tipo: TipoIdentificador, valor: string) {
@@ -241,10 +234,27 @@ export async function sincronizarIdentificadoresExistentes(params: {
 
 export async function sincronizarDiretorioUsuario(params: DadosUsuario & { id?: string; uid?: string }) {
   const uid = String(params.id || params.uid || '').trim();
-  if (!uid || !params.nome || !params.tipo) return;
-  await setDoc(doc(db, 'diretorioUsuarios', uid), {
-    ...dadosDiretorio(uid, params),
-    atualizadoEm: serverTimestamp(),
+  if (!uid) return;
+  const usuarioRef=doc(db,'usuarios',uid);
+  const diretorioRef=doc(db,'diretorioUsuarios',uid);
+  // Releitura transacional evita regravar um vínculo ou nome antigo se o perfil
+  // mudou desde o snapshot. Só grava se o índice realmente estiver diferente.
+  const dados=await runTransaction(db,async tx=>{
+    const perfil=await tx.get(usuarioRef);
+    const atual=await tx.get(diretorioRef);
+    if(!perfil.exists())return null;
+    const p=perfil.data();
+    if(!p.nome||!['morador','porteiro'].includes(p.tipo))return null;
+    const novo=dadosDiretorio(uid,p);
+    const anterior=atual.data();
+    if(!anterior||!Object.entries(novo).every(([k,v])=>anterior[k]===v)||Object.keys(anterior).some(k=>!(k in novo)&&k!=='atualizadoEm')){
+      tx.set(diretorioRef,{...novo,atualizadoEm:serverTimestamp()});
+    }
+    return p;
   });
-  if(params.tipo==='morador')await setDoc(doc(db,'enderecosEntrega',uid),{uid,condominioId:params.condominioId||'',...normalizarEndereco(params),atualizadoEm:serverTimestamp()});
+  // Endereço é outro índice: uma conta antiga sem endereço válido não deve
+  // impedir a pessoa de aparecer na lista. O perfil continua sendo privado.
+  if(dados?.tipo==='morador'){
+    await setDoc(doc(db,'enderecosEntrega',uid),{uid,condominioId:dados.condominioId??'',...normalizarEndereco(dados),atualizadoEm:serverTimestamp()}).catch(()=>{});
+  }
 }

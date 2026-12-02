@@ -51,8 +51,8 @@ service cloud.firestore {
         && request.resource.data.nome == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('nome', '')
         && request.resource.data.tipo == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('tipo', '')
         && request.resource.data.condominioId == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('condominioId', '')
-        && request.resource.data.bloco == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bloco', '')
-        && request.resource.data.apartamento == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('apartamento', '')
+        && request.resource.data.bloco == (getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'porteiro' || getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bloco', '') == null ? '' : getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bloco', ''))
+        && request.resource.data.apartamento == (getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'porteiro' || getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('apartamento', '') == null ? '' : getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('apartamento', ''))
         && request.resource.data.nome is string
         && request.resource.data.nome.size() > 0
         && request.resource.data.nome.size() <= 120
@@ -325,7 +325,9 @@ service cloud.firestore {
     }
 
     match /diretorioUsuarios/{uid} {
-      allow read: if logado() && mesmoCondominio(resource.data.get('condominioId', ''));
+      // O titular pode verificar se seu registro existe, inclusive antes do vínculo.
+      allow get: if logado() && (request.auth.uid == uid || mesmoCondominio(resource.data.get('condominioId', '')));
+      allow list: if logado() && mesmoCondominio(resource.data.get('condominioId', ''));
       allow create, update: if diretorioValido(uid);
       allow delete: if false;
     }

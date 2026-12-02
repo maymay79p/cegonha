@@ -18,6 +18,7 @@ const pkg = lerJson('package.json');
 const eas = lerJson('eas.json');
 const envExample = fs.readFileSync('.env.example', 'utf8');
 const firebaseSource = fs.readFileSync('firebase.ts', 'utf8');
+const googleSource=fs.readFileSync('components/GoogleSignInButton.tsx','utf8');
 
 const projetoNumero = '119682503943';
 const pacoteAndroid = 'com.maymay79p.cegonha';
@@ -70,6 +71,12 @@ if (eas.build?.preview?.android?.buildType === 'apk') {
   falhar('eas.json precisa manter buildType=apk no perfil preview.');
 }
 
+const fallback=googleSource.match(/DEFAULT_GOOGLE_WEB_CLIENT_ID\s*=\s*'([^']+)'/)?.[1];
+if(fallback===webId)ok('Web Client ID padrão da APK coincide com .env.example.');
+else falhar('Web Client ID padrão diverge da configuração documentada.');
+const override=process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+if(override&&override!==webId)falhar('Web Client ID do ambiente difere do cliente esperado. Revise a configuração da build.');
+if(process.env.CEGONHA_EXPO_GO==='1')falhar('Valide a configuração nativa sem o modo Expo Go.');
 if (process.exitCode) process.exit(process.exitCode);
 
 console.log('');

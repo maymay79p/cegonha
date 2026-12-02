@@ -103,7 +103,7 @@ export default function Register({ route, navigation }: any) {
       lerPendente(usuarioAutenticado),
     ]).then(([papel, pendente]) => {
       if (!ativo) return;
-      if (papel === 'morador' || papel === 'porteiro') setTipo(papel);
+      if (contaGoogle && (papel === 'morador' || papel === 'porteiro')) setTipo(papel);
       if (pendente) aplicarPendenteNoFormulario(pendente);
       if (!usuarioAutenticado.emailVerified && !contaGoogle) setAguardandoEmail(!!pendente);
     });
@@ -226,7 +226,7 @@ export default function Register({ route, navigation }: any) {
   }
 
   async function salvarPerfilVerificado(user: User, pendente: CadastroPendente) {
-    if (!user.emailVerified && !user.providerData.some(p => p.providerId === 'google.com')) {
+    if (!user.emailVerified) {
       throw new Error('Confirme o e-mail antes de concluir o cadastro.');
     }
 
@@ -286,7 +286,7 @@ export default function Register({ route, navigation }: any) {
     setFinalizandoEmail(true);
     try {
       await reload(user);
-      if (!user.emailVerified && !user.providerData.some(p => p.providerId === 'google.com')) return false;
+      if (!user.emailVerified) throw new Error('O e-mail ainda não foi confirmado. Entre novamente e confirme seu endereço.');
       await user.getIdToken(true);
       const dados = pendente || await lerPendente(user);
       if (!dados) {

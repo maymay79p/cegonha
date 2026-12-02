@@ -23,7 +23,6 @@ let googleConfigurado = false;
 type Props = {
   tipo: 'morador' | 'porteiro';
   disabled?: boolean;
-  onSignedIn: (uid: string) => Promise<void>;
 };
 
 function webClientId() {
@@ -58,10 +57,11 @@ function mensagemErroGoogle(e: any) {
   if (/network/i.test(mensagem)) {
     return 'Não foi possível concluir o login Google por causa da conexão. Verifique a internet e tente novamente.';
   }
-  return mensagem || 'Não foi possível entrar com o Google.';
+  if(codigo.includes('account-exists-with-different-credential')) return 'Já existe uma conta com este e-mail. Entre pelo método usado no cadastro.';
+  return 'Não foi possível entrar com o Google. Tente novamente.';
 }
 
-export function GoogleSignInButton({ tipo, disabled, onSignedIn }: Props) {
+export function GoogleSignInButton({ tipo, disabled }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [processando, setProcessando] = useState(false);
@@ -78,9 +78,11 @@ export function GoogleSignInButton({ tipo, disabled, onSignedIn }: Props) {
     try {
       setProcessando(true);
       garantirConfiguracaoGoogle();
-      await AsyncStorage.setItem(GOOGLE_ROLE_STORAGE_KEY, tipo);
+      await AsyncStorage.removeItem(GOOGLE_ROLE_STORAGE_KEY);
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
 
+      // Permite escolher outra conta depois de sair do Cegonha.
+      await GoogleSignin.signOut().catch(()=>{});
       const resposta = await GoogleSignin.signIn();
       if (!isSuccessResponse(resposta)) return;
 
@@ -88,10 +90,13 @@ export function GoogleSignInButton({ tipo, disabled, onSignedIn }: Props) {
       if (!idToken) throw new Error('O Google não retornou o token de identidade necessário para entrar no Firebase.');
 
       const credential = GoogleAuthProvider.credential(idToken);
-      const resultado = await signInWithCredential(auth, credential);
-      await onSignedIn(resultado.user.uid);
+      // Guardar o perfil escolhido antes do Firebase emitir o evento de login.
+      // AuthProvider abre o perfil já cadastrado, ou o cadastro de uma conta nova.
+      await AsyncStorage.setItem(GOOGLE_ROLE_STORAGE_KEY,tipo);
+      await signInWithCredential(auth, credential);
     } catch (e: any) {
       const codigo = String(e?.code || '');
+      if(!auth.currentUser)await AsyncStorage.removeItem(GOOGLE_ROLE_STORAGE_KEY).catch(()=>{});
       if (codigo === statusCodes.SIGN_IN_CANCELLED) return;
       setTimeout(() => Alert.alert('Login com Google', mensagemErroGoogle(e)), 150);
     } finally {

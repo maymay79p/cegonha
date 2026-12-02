@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!atual || precisaConfirmarEmail(atual)) return;
     const snapshot = await getDoc(doc(db, 'usuarios', atual.uid));
     if (!snapshot.exists()) return;
-    const dados = { id: snapshot.id, ...snapshot.data() } as PerfilUsuario;
+    const dados = { ...snapshot.data(), id: snapshot.id } as PerfilUsuario;
     await aplicarPerfilLocal(dados);
   }
 
@@ -128,7 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const jaTemPerfilAtual = perfilRef.current?.id === currentUser.uid;
-      if (!jaTemPerfilAtual) setLoading(true);
+      if (!jaTemPerfilAtual) { perfilRef.current=null; setPerfil(null); setLoading(true); }
 
       unsubscribePerfil = onSnapshot(
         doc(db, 'usuarios', currentUser.uid),
@@ -136,7 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (versaoAtual !== versao) return;
           if (snapshot.exists()) {
             if (timerPerfilAusente) clearTimeout(timerPerfilAusente);
-            const dados = { id: snapshot.id, ...snapshot.data() } as PerfilUsuario;
+            const dados = { ...snapshot.data(), id: snapshot.id } as PerfilUsuario;
             perfilRef.current = dados;
             setPerfil(dados);
             setLoading(false);

@@ -32,3 +32,9 @@ Esses itens ficam fora do Git e não podem ser provados apenas pelo código:
 Cada chave de assinatura pode ter um SHA-1 diferente (Development Build EAS, preview/release, debug local, Play App Signing). Se a APK compila mas o Google retorna `DEVELOPER_ERROR`/código 10, confira primeiro package + SHA-1.
 
 O Web Client ID usado pelo aplicativo é o que permite obter o `idToken`; esse token é convertido em credencial do Firebase pelo `GoogleAuthProvider`.
+
+## Fluxo de conta
+
+Contas existentes abrem a área do perfil salvo no Firebase, independentemente do botão inicialmente selecionado. Para contas novas, o botão Morador/Portaria indica o perfil inicial no cadastro. A escolha de conta do Google é reaberta após sair. Cancelamento não cria perfil nem mantém uma escolha antiga. O e-mail precisa estar verificado, inclusive para o Google, conforme as regras de segurança.
+
+Para conferir a assinatura da APK de apresentação, use `apksigner verify --print-certs Cegonha.apk` (Android SDK Build Tools) e compare a SHA-1 exibida com Firebase > Configurações do projeto > Seus aplicativos > Android. A chave que assina a APK final pode ser diferente da chave de teste. Não é necessário enviar a chave privada a ninguém.

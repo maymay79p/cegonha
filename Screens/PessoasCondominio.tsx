@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, getDocsFromServer, onSnapshot, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { db } from '../firebase';
+import { sincronizarDiretorioUsuario } from '../services/identificadoresUsuarios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
@@ -22,6 +23,10 @@ export default function PessoasCondominio({ navigation }: any) {
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [loading, setLoading] = useState(true);
+  const [atualizando,setAtualizando]=useState(false);
+  const [erroLista,setErroLista]=useState(false);
+  const [cacheLista,setCacheLista]=useState(false);
+  const [revisao,setRevisao]=useState(0);
   const ehPortaria=perfil?.tipo==='porteiro';
 
   useEffect(() => {
@@ -33,10 +38,16 @@ export default function PessoasCondominio({ navigation }: any) {
 
     setLoading(true);
     setPessoas([]);
+    setErroLista(false);
+    setCacheLista(false);
     // O diretório contém somente os dados mínimos necessários para identificação
     // dentro do condomínio. CPF, telefone e e-mail permanecem no perfil privado.
     const q = query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', perfil.condominioId));
-    return onSnapshot(q, snap => {
+    let ativo=true;
+    const parar=onSnapshot(q,{includeMetadataChanges:true}, snap => {
+      if(!ativo)return;
+      setCacheLista(snap.metadata.fromCache);
+      setErroLista(false);
       const lista = snap.docs.map(d => ({ ...d.data(), id: d.id })) as any[];
       lista.sort((a, b) => {
         if (a.tipo !== b.tipo) return a.tipo === 'porteiro' ? -1 : 1;
@@ -47,12 +58,26 @@ export default function PessoasCondominio({ navigation }: any) {
       setPessoas(vinculados);
       setLoading(false);
     }, (e: any) => {
+      if(!ativo)return;
       setPessoas([]);
+      setErroLista(true);
       setLoading(false);
-      const codigo = String(e?.code || '');
-      Alert.alert('Pessoas do condomínio',codigo.includes('permission-denied')?'Não foi possível acessar a lista de pessoas. Confira sua entrada no condomínio e tente novamente.':'Não foi possível carregar as pessoas vinculadas ao condomínio.');
     });
-  }, [perfil?.condominioId,perfil?.id,perfil?.nome,perfil?.tipo,perfil?.bloco,perfil?.apartamento]);
+    return()=>{ativo=false;parar();};
+  }, [perfil?.condominioId,perfil?.id,perfil?.nome,perfil?.tipo,perfil?.bloco,perfil?.apartamento,revisao]);
+
+  async function atualizarLista(){
+    if(!perfil?.condominioId||atualizando)return;
+    setAtualizando(true);
+    try{
+      await sincronizarDiretorioUsuario(perfil);
+      await getDocsFromServer(query(collection(db,'diretorioUsuarios'),where('condominioId','==',perfil.condominioId)));
+      setRevisao(v=>v+1);
+    }catch{
+      setErroLista(true);
+      Alert.alert('Pessoas do condomínio','Não foi possível atualizar a lista agora. Confira sua conexão e tente novamente.');
+    }finally{setAtualizando(false);}
+  }
 
   useEffect(()=>{
     if(!ehPortaria||!perfil?.condominioId){setPendenciasPorMorador({});return;}
@@ -84,7 +109,7 @@ export default function PessoasCondominio({ navigation }: any) {
     <View style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text}/></TouchableOpacity>
-        <View style={{ flex: 1 }}><Text style={[styles.eyebrow,{color:corDestaque}]}>CONDOMÍNIO</Text><Text style={styles.title}>Pessoas</Text></View>
+        <View style={{ flex: 1 }}><Text style={[styles.eyebrow,{color:corDestaque}]}>CONDOMÍNIO</Text><Text style={styles.title}>Pessoas</Text></View><TouchableOpacity style={styles.back} onPress={atualizarLista} disabled={atualizando} accessibilityRole="button" accessibilityLabel="Atualizar lista"><Ionicons name="refresh-outline" size={22} color={corDestaque}/></TouchableOpacity>
       </View>
 
       <View style={styles.stats}>
@@ -97,8 +122,11 @@ export default function PessoasCondominio({ navigation }: any) {
 
       <View style={styles.tabsShell}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{([['todos','Todos'],['morador','Moradores'],['porteiro','Portaria']] as const).map(([valor,label]) => {const ativo=filtro===valor;return <TouchableOpacity key={valor} accessibilityRole="tab" accessibilityState={{selected:ativo}} style={[styles.filter,ativo&&styles.filterActive,{borderBottomColor:ativo?corDestaque:'transparent',backgroundColor:ativo?(ehPortaria?colors.porterSoft:colors.accentSoft):'transparent'}]} onPress={()=>setFiltro(valor)}><Text style={[styles.filterText,ativo&&{color:corDestaque,fontWeight:'700'}]}>{label}</Text></TouchableOpacity>;})}</ScrollView></View>
 
+      {(erroLista||cacheLista)&&<Text style={styles.subtitle}>{erroLista?'Não foi possível atualizar a lista. Toque na seta circular para tentar novamente.':'Mostrando a última lista disponível. Aguarde a conexão para atualizar.'}</Text>}
       {loading ? <LoadingCards count={4}/> : <FlatList
         data={exibidas}
+        refreshing={atualizando}
+        onRefresh={atualizarLista}
         keyExtractor={item => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}

@@ -9,12 +9,14 @@ initializeApp({projectId:PROJECT,credential:applicationDefault()});
 const db=getFirestore();
 function diretorio(uid,p){
   if(!['morador','porteiro'].includes(p.tipo)||typeof p.nome!=='string'||!p.nome.trim()||typeof p.condominioId!=='string'||!p.condominioId.trim())return null;
-  return {uid,nome:p.nome,tipo:p.tipo,condominioId:p.condominioId,bloco:p.bloco||'',apartamento:p.apartamento||''};
+  return {uid,nome:p.nome,tipo:p.tipo,condominioId:p.condominioId,bloco:p.tipo==='morador'?(p.bloco??''):'',apartamento:p.tipo==='morador'?(p.apartamento??''):''};
 }
 async function main(){
   const [usuarios,dirs]=await Promise.all([db.collection('usuarios').get(),db.collection('diretorioUsuarios').get()]);
   const atuais=new Map(dirs.docs.map(d=>[d.id,d.data()]));
   let revisar=0,gravados=0,invalidos=0;
+  const perfis=new Set(usuarios.docs.map(d=>d.id));
+  let semPerfil=0;for(const d of dirs.docs)if(!perfis.has(d.id))semPerfil++;
   for(const d of usuarios.docs){
     const novo=diretorio(d.id,d.data());
     if(!novo){invalidos++;continue;}
@@ -33,6 +35,6 @@ async function main(){
       if(ok)gravados++;
     }
   }
-  console.log(JSON.stringify({projeto:PROJECT,modo:aplicar?'aplicacao':'simulacao',perfis:usuarios.size,diretoriosAusentesOuDesatualizados:revisar,corrigidos:gravados,semVinculoOuInvalidos:invalidos},null,2));
+  console.log(JSON.stringify({projeto:PROJECT,modo:aplicar?'aplicacao':'simulacao',perfis:usuarios.size,diretoriosAusentesOuDesatualizados:revisar,corrigidos:gravados,semVinculoOuInvalidos:invalidos,diretoriosSemPerfil:semPerfil},null,2));
 }
 main().catch(e=>{console.error('Não foi possível concluir a manutenção:',e.message);process.exitCode=1;});
