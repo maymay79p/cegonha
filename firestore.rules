@@ -3,7 +3,12 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function logado() {
       return request.auth != null
-        && request.auth.token.email_verified == true;
+        && request.auth.token.email_verified == true
+        && !exists(/databases/$(database)/documents/contasExcluidas/$(request.auth.uid));
+    }
+    function exclusaoMorador(uid) {
+      return logado() && request.auth.uid == uid && perfil().tipo == 'morador'
+        && existsAfter(/databases/$(database)/documents/contasExcluidas/$(uid));
     }
     function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
     function porteiro() {
@@ -221,7 +226,7 @@ service cloud.firestore {
         && request.resource.data.chave == resource.data.chave
         && request.resource.data.chave == id
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['atualizadoEm']);
-      allow delete: if logado() && resource.data.uid == request.auth.uid;
+      allow delete: if logado() && ((resource != null && resource.data.uid == request.auth.uid) || (resource == null && exclusaoMorador(request.auth.uid)));
     }
 
     match /usuarios/{uid} {
@@ -291,7 +296,7 @@ service cloud.firestore {
             && request.resource.data.get('condominioCodigo', '') == get(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.vinculoSolicitacaoId)).data.condominioCodigo
           )
         );
-      allow delete: if false;
+      allow delete: if exclusaoMorador(uid);
     }
 
     // Endereço completo somente para o titular e a portaria do mesmo condomínio.
@@ -321,7 +326,24 @@ service cloud.firestore {
         && request.resource.data.get('cidade','').size() <= 80
         && request.resource.data.get('estado','') is string
         && request.resource.data.get('estado','').size() <= 2;
-      allow delete: if false;
+      allow delete: if exclusaoMorador(uid);
+    }
+
+    // Marcador mínimo e permanente. Não contém nome, e-mail, endereço ou CPF.
+    match /contasExcluidas/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid)
+        || (porteiro() && mesmoCondominio(resource.data.condominioId));
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow create: if logado() && request.auth.uid == uid && perfil().tipo == 'morador'
+        && request.resource.data.keys().hasOnly(['uid','condominioId','excluidaEm'])
+        && request.resource.data.uid == uid
+        && request.resource.data.condominioId == perfil().get('condominioId','')
+        && request.resource.data.excluidaEm == request.time
+        && !existsAfter(/databases/$(database)/documents/usuarios/$(uid))
+        && !existsAfter(/databases/$(database)/documents/diretorioUsuarios/$(uid))
+        && !existsAfter(/databases/$(database)/documents/enderecosEntrega/$(uid))
+        && !existsAfter(/databases/$(database)/documents/fotosPerfil/$(uid));
+      allow update, delete: if false;
     }
 
     match /diretorioUsuarios/{uid} {
@@ -329,7 +351,7 @@ service cloud.firestore {
       allow get: if logado() && (request.auth.uid == uid || mesmoCondominio(resource.data.get('condominioId', '')));
       allow list: if logado() && mesmoCondominio(resource.data.get('condominioId', ''));
       allow create, update: if diretorioValido(uid);
-      allow delete: if false;
+      allow delete: if exclusaoMorador(uid);
     }
 
     match /fotosPerfil/{uid} {
@@ -418,7 +440,7 @@ service cloud.firestore {
           )
         )
       );
-      allow delete: if false;
+      allow delete: if morador() && resource.data.moradorId == request.auth.uid;
     }
 
     // Código de novas encomendas: leitura exclusiva do destinatário, sem permissão de alteração.
@@ -665,7 +687,7 @@ service cloud.firestore {
           && request.resource.data.lidaPor.toSet().difference(resource.data.get('lidaPor', []).toSet()).hasOnly([request.auth.uid])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lidaPor']))
       );
-      allow delete: if false;
+      allow delete: if morador() && resource.data.get('moradorId','') == request.auth.uid;
     }
 
     match /ocrLeituras/{id} {

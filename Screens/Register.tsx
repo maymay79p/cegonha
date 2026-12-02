@@ -1,3 +1,5 @@
+import {PasswordInput} from '../components/PasswordInput';
+import {erroNovaSenha} from '../utils/senha';
 import { corSobreFundo } from '../utils/acessibilidade';
 import { EnderecoCampos } from '../components/EnderecoCampos';
 import { Endereco, enderecoValido, normalizarEndereco } from '../utils/endereco';
@@ -54,6 +56,7 @@ export default function Register({ route, navigation }: any) {
   const [cpf, setCpf] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [confirmacaoSenha,setConfirmacaoSenha]=useState('');
   const [codigoCondominio, setCodigoCondominio] = useState('');
   const [nomeCondominio, setNomeCondominio] = useState('');
   const [condominioConfirmado, setCondominioConfirmado] = useState<string | null>(null);
@@ -146,8 +149,10 @@ export default function Register({ route, navigation }: any) {
     if (!validarCPF(cpf)) return setErroFormulario('Informe um CPF válido no formato 000.000.000-00.'), false;
     if (!validarTelefoneBR(telefone)) return setErroFormulario('Informe um telefone brasileiro válido com DDD.'), false;
     if (!cadastroAutenticado && (!email.trim() || !senha)) return setErroFormulario('Informe e-mail e senha.'), false;
-    if (!cadastroAutenticado && senha.length < 8) return setErroFormulario('A senha deve ter pelo menos 8 caracteres.'), false;
-    if (!cadastroAutenticado && (!/[A-Za-z]/.test(senha) || !/\d/.test(senha))) return setErroFormulario('Use uma senha com pelo menos uma letra e um número.'), false;
+    if(!cadastroAutenticado){
+      const erro=erroNovaSenha(senha,confirmacaoSenha);
+      if(erro)return setErroFormulario(erro),false;
+    }
     if (tipo === 'morador' && !enderecoValido(endereco)) return setErroFormulario('Preencha CEP, rua, número, bairro, cidade e UF válidos.'), false;
     if (tipo === 'morador' && (!bloco.trim() || !apartamento.trim())) return setErroFormulario('Informe bloco e apartamento.'), false;
     if (tipo === 'porteiro' && modoPorteiro === 'criar' && nomeCondominio.trim().length < 3) return setErroFormulario('Informe o nome do condomínio.'), false;
@@ -440,7 +445,7 @@ export default function Register({ route, navigation }: any) {
       <TextInput style={styles.input} placeholder="Telefone · (00) 00000-0000" keyboardType="phone-pad" value={telefone} onChangeText={valor=>{setTelefone(formatarTelefoneBR(valor));setErroFormulario('');}} maxLength={15}/>
       <Text style={styles.fieldHint}>Telefone obrigatório com DDD e exclusivo por conta. São aceitos números fixos ou celulares brasileiros.</Text>
       <TextInput style={[styles.input,cadastroAutenticado&&styles.readonly]} placeholder="E-mail" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" value={email} onChangeText={v=>{setEmail(v);setErroFormulario('');}} editable={!cadastroAutenticado}/>
-      {!cadastroAutenticado&&<TextInput style={styles.input} placeholder="Senha" secureTextEntry value={senha} onChangeText={v=>{setSenha(v);setErroFormulario('');}} onSubmitEditing={cadastrar}/>} 
+      {!cadastroAutenticado&&<><PasswordInput style={styles.input} placeholder="Senha" textContentType="newPassword" value={senha} onChangeText={v=>{setSenha(v);setErroFormulario('');}} returnKeyType="next"/><PasswordInput style={styles.input} placeholder="Confirmar senha" textContentType="newPassword" value={confirmacaoSenha} onChangeText={v=>{setConfirmacaoSenha(v);setErroFormulario('');}} returnKeyType="done" onSubmitEditing={cadastrar}/></>} 
       {!!erroFormulario && <View style={styles.inlineError}><Ionicons name="alert-circle-outline" size={18} color={colors.danger}/><Text style={[styles.inlineErrorText,{color:colors.danger}]}>{erroFormulario}</Text></View>}
       {!contaGoogle && <View style={styles.emailInfo}><Ionicons name="mail-outline" size={18} color={colors.info}/><Text style={styles.emailInfoText}>Depois de tocar em “Criar conta”, enviaremos um e-mail. O cadastro só será concluído após você abrir a mensagem e confirmar o endereço.</Text></View>}
       <TouchableOpacity style={[styles.button,{backgroundColor:corAtiva},ocupado&&styles.disabled]} onPress={cadastrar} disabled={ocupado}><Text style={[styles.buttonText,{color:corSobreFundo(corAtiva)}]}>{loading?'Preparando...':cadastroAutenticado?'Concluir cadastro':'Criar conta'}</Text><Ionicons name="arrow-forward" size={18} color={corSobreFundo(corAtiva)}/></TouchableOpacity>

@@ -14,7 +14,7 @@ import { radius, ThemeColors } from '../theme';
 type Filtro = 'pendente'|'retirada'|'hoje'|'retiradasHoje'|'atrasadas'|'todas';
 
 export default function PorteiroEncomendas({navigation,route}:any) {
-  const {perfil, diretorio }=useAuth();
+  const {perfil, diretorio, contasExcluidas }=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
   const [itens,setItens]=useState<any[]>([]);
@@ -46,7 +46,7 @@ export default function PorteiroEncomendas({navigation,route}:any) {
   const exibidos=useMemo(()=>{
     const hoje=new Date();hoje.setHours(0,0,0,0);
     const hojeMs=hoje.getTime();
-    return itens.map(item=>({...item,moradorNome:diretorio[item.moradorId]?.nome||item.moradorNome})).filter(item=>{
+    return itens.map(item=>({...item,moradorNome:diretorio[item.moradorId]?.nome||item.moradorNome,contaExcluida:!!contasExcluidas[item.moradorId]||item.moradorId==='conta_removida'})).filter(item=>{
       const recebida=item.recebidaEm?.toDate?.()?.getTime?.()||0;
       const retirada=item.retiradaEm?.toDate?.()?.getTime?.()||0;
       const atrasada=item.status==='pendente'&&Date.now()-recebida>=3*86400000;
@@ -58,7 +58,7 @@ export default function PorteiroEncomendas({navigation,route}:any) {
       else passouFiltro=item.status===filtro;
       return passouFiltro&&correspondeBusca(montarTextoBuscaEncomenda(item),busca);
     });
-  },[itens,filtro,busca,diretorio]);
+  },[itens,filtro,busca,diretorio,contasExcluidas]);
 
   const filtros:[Filtro,string][]=[['pendente','Pendentes'],['hoje','Recebidas hoje'],['atrasadas','+3 dias'],['retiradasHoje','Retiradas hoje'],['retirada','Retiradas'],['todas','Todas']];
 
@@ -78,6 +78,7 @@ export default function PorteiroEncomendas({navigation,route}:any) {
     <TouchableOpacity style={styles.newButton} onPress={()=>navigation.navigate('EncomendaForm')}><Ionicons name="add" size={19} color={corSobreFundo(colors.porter)}/><Text style={styles.newButtonText}>Nova chegada</Text></TouchableOpacity>
     {loading?<LoadingCards/>:<FlatList data={exibidos} keyExtractor={i=>i.id} contentContainerStyle={{paddingBottom:120}} ListEmptyComponent={<EmptyState icon="cube-outline" title="Nada por aqui" text="Nenhuma encomenda corresponde aos filtros ou à busca."/>} renderItem={({item})=><TouchableOpacity style={styles.card} onPress={()=>navigation.navigate('Detalhes',{encomenda:item})} accessibilityLabel={`${item.moradorNome || 'Morador'}, bloco ${item.bloco || 'não informado'}, apartamento ${item.apartamento || 'não informado'}, ${item.status === 'retirada' ? 'retirada' : 'pendente'}`}>
       <View style={styles.top}><View style={{flex:1}}><Text style={styles.name}>{item.moradorNome}</Text><Text style={styles.meta}>Bloco {item.bloco} · Ap. {item.apartamento}</Text></View><View style={[styles.badge,item.status==='retirada'?styles.done:styles.pending]}><Text style={item.status==='retirada'?styles.doneText:styles.pendingText}>{item.status==='retirada'?'Retirada':'Pendente'}</Text></View></View>
+      {item.contaExcluida&&<Text style={{color:colors.danger,fontWeight:'700',marginTop:6}}>Conta excluída</Text>}
       <View style={styles.bottom}><Text style={styles.code}>{item.codigoReferencia?'#'+item.codigoReferencia:''}</Text><Text style={styles.date}>{item.recebidaEm?.toDate?.().toLocaleString('pt-BR')||''}</Text></View>
     </TouchableOpacity>}/>}  
   </View>;

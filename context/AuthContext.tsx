@@ -1,3 +1,4 @@
+import {finalizarAutenticacaoExcluida} from '../services/conta';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User, onAuthStateChanged } from 'firebase/auth';
@@ -32,11 +33,12 @@ type AuthContextType = {
   perfil: PerfilUsuario | null;
   loading: boolean;
   diretorio: Record<string,{nome:string;tipo:string;bloco?:string;apartamento?:string}>;
+  contasExcluidas: Record<string,boolean>;
   recarregarPerfil: () => Promise<void>;
   aplicarPerfilLocal: (perfil: PerfilUsuario) => Promise<void>;
 };
 
-const AuthContext = createContext<AuthContextType>({ user: null, perfil: null, loading: true, diretorio:{}, recarregarPerfil: async () => {}, aplicarPerfilLocal: async () => {} });
+const AuthContext = createContext<AuthContextType>({ user: null, perfil: null, loading: true, diretorio:{}, contasExcluidas:{}, recarregarPerfil: async () => {}, aplicarPerfilLocal: async () => {} });
 const LEGACY_CACHE_PREFIX = '@cegonha/perfil:';
 
 function chaveCacheLegado(uid: string) {
@@ -67,6 +69,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setDiretorio(mapa);
     },()=>setDiretorio({}));
   },[user?.uid,perfil?.id,perfil?.condominioId]);
+  const [contasExcluidas,setContasExcluidas]=useState<Record<string,boolean>>({});
+  useEffect(()=>{
+    setContasExcluidas({});
+    if(!user||user.uid!==perfil?.id||perfil.tipo!=='porteiro'||!perfil.condominioId)return;
+    return onSnapshot(query(collection(db,'contasExcluidas'),where('condominioId','==',perfil.condominioId)),snap=>{
+      setContasExcluidas(Object.fromEntries(snap.docs.map(d=>[d.id,true])));
+    },()=>setContasExcluidas({}));
+  },[user?.uid,perfil?.id,perfil?.tipo,perfil?.condominioId]);
   const perfilRef = useRef<PerfilUsuario | null>(null);
 
   async function aplicarPerfilLocal(dados: PerfilUsuario) {
@@ -99,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let unsubscribePerfil: (() => void) | undefined;
+    let unsubscribeExclusao:(()=>void)|undefined;
     let timerPerfilAusente: ReturnType<typeof setTimeout> | undefined;
     let versao = 0;
 
@@ -108,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const perfilAnteriorId = perfilRef.current?.id || '';
       setUser(currentUser);
       if (unsubscribePerfil) unsubscribePerfil();
+      if(unsubscribeExclusao)unsubscribeExclusao();
       if (timerPerfilAusente) clearTimeout(timerPerfilAusente);
 
       if (!currentUser) {
@@ -119,6 +131,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       apagarCacheSensivelLegado(currentUser.uid).catch(() => {});
+      unsubscribeExclusao=onSnapshot(doc(db,'contasExcluidas',currentUser.uid),{includeMetadataChanges:true},snap=>{
+        if(versaoAtual!==versao||!snap.exists()||snap.metadata.hasPendingWrites)return;
+        if(unsubscribePerfil)unsubscribePerfil();
+        if(timerPerfilAusente)clearTimeout(timerPerfilAusente);
+        perfilRef.current=null;setPerfil(null);setLoading(true);
+        void finalizarAutenticacaoExcluida(currentUser).catch(()=>setLoading(false));
+      },()=>{});
 
       if (precisaConfirmarEmail(currentUser)) {
         perfilRef.current = null;
@@ -160,6 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       versao += 1;
       unsubscribeAuth();
       if (unsubscribePerfil) unsubscribePerfil();
+      if(unsubscribeExclusao)unsubscribeExclusao();
       if (timerPerfilAusente) clearTimeout(timerPerfilAusente);
     };
   }, []);
@@ -176,7 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.uid, user?.emailVerified, perfil?.id, perfil?.nome, perfil?.tipo, perfil?.condominioId, perfil?.bloco, perfil?.apartamento, perfil?.cpf, perfil?.telefone, perfil?.email, perfil?.cep, perfil?.rua, perfil?.numero, perfil?.bairro, perfil?.cidade, perfil?.estado]);
 
 
-  return <AuthContext.Provider value={{ user, perfil, loading, diretorio, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, perfil, loading, diretorio, contasExcluidas, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() { return useContext(AuthContext); }

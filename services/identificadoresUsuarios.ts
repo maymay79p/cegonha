@@ -226,3 +226,8 @@ export async function sincronizarDiretorioUsuario(params: DadosUsuario & { id?: 
     await setDoc(doc(db,'enderecosEntrega',uid),{uid,condominioId:dados.condominioId??'',...normalizarEndereco(dados),atualizadoEm:serverTimestamp()}).catch(()=>{});
   }
 }
+
+export async function refsIdentificadoresParaExclusao(perfil:DadosUsuario){
+  const valores:[TipoIdentificador,string][]=[['cpf',normalizarCPF(perfil.cpf)],['telefone',normalizarTelefone(perfil.telefoneDigitos||perfil.telefone)],['email',normalizarEmail(perfil.email)]];
+  return Promise.all(valores.filter(([,valor])=>!!valor).map(async ([tipo,valor])=>(await refIdentificador(tipo,valor)).ref));
+}

@@ -1,3 +1,4 @@
+import {PasswordInput} from '../components/PasswordInput';
 import { corSobreFundo } from '../utils/acessibilidade';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -92,7 +93,7 @@ export default function Login({ navigation }: any) {
 
     <View style={styles.formCard}>
       <TextInput style={styles.input} placeholder="E-mail" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" value={email} onChangeText={v=>{setEmail(v);setErroLogin('');}} returnKeyType="next" />
-      <TextInput style={styles.input} placeholder="Senha" secureTextEntry textContentType="password" value={senha} onChangeText={v=>{setSenha(v);setErroLogin('');}} returnKeyType="done" onSubmitEditing={entrar} />
+      <PasswordInput style={styles.input} placeholder="Senha" textContentType="password" value={senha} onChangeText={v=>{setSenha(v);setErroLogin('');}} returnKeyType="done" onSubmitEditing={entrar} />
       {!!erroLogin&&<View style={styles.inlineError} accessibilityRole="alert"><Ionicons name="alert-circle-outline" size={18} color={colors.danger}/><Text style={styles.inlineErrorText}>{erroLogin}</Text></View>}
       <TouchableOpacity style={[styles.button, ocupado && styles.disabled, tipo === 'porteiro' && styles.buttonPorter]} onPress={entrar} disabled={ocupado}><Text style={[styles.buttonText,{color:corSobreFundo(tipo==='porteiro'?colors.porter:colors.accent)}]}>{loading ? 'Entrando...' : 'Entrar'}</Text><Ionicons name="arrow-forward" size={18} color={corSobreFundo(tipo==='porteiro'?colors.porter:colors.accent)} /></TouchableOpacity>
       <TouchableOpacity onPress={() => navigation.navigate('RecuperaSenha')} disabled={ocupado}><Text style={styles.linkSoft}>Esqueci minha senha</Text></TouchableOpacity>

@@ -31,7 +31,7 @@ function formatarDuracao(ms:number){
 export default function Detalhes({route,navigation}:any){
   const inicial=route.params.encomenda;
   const {movimentoReduzido}=useAccessibility();
-  const {perfil, diretorio }=useAuth();
+  const {perfil, diretorio, contasExcluidas }=useAuth();
   const {colors}=useTheme();
   const ehPortaria=perfil?.tipo==='porteiro';
   const ehMorador=perfil?.tipo==='morador';
@@ -152,6 +152,7 @@ export default function Detalhes({route,navigation}:any){
     Alert.alert('Código copiado','O código de retirada foi copiado.');
   }
 
+  const contaExcluida=ehPortaria&&(!!contasExcluidas[encomenda.moradorId]||encomenda.moradorId==='conta_removida');
   const statusTexto=retiradaConfirmada?'Retirada':retiradaSolicitada?'Aguardando confirmação':'Aguardando retirada';
 
   return <SafeAreaView style={styles.safe}>
@@ -161,6 +162,7 @@ export default function Detalhes({route,navigation}:any){
       <Text style={styles.title}>{diretorio[encomenda.moradorId]?.nome||encomenda.moradorNome}</Text>
       <Text style={styles.subtitle}>Bloco {encomenda.bloco} · Ap. {encomenda.apartamento}</Text>
 
+      {contaExcluida&&<View style={[styles.interactionCard,{borderColor:colors.danger}]}><Ionicons name="person-remove-outline" size={22} color={colors.danger}/><View style={{flex:1}}><Text style={[styles.interactionTitle,{color:colors.danger}]}>Conta excluída</Text><Text style={styles.interactionText}>O destinatário não tem mais acesso ao Cegonha. O registro foi preservado; não confirme a retirada sem o código válido.</Text></View></View>}
       <View style={styles.infoCard}>
         <View style={styles.statusRow}>
           <Text style={styles.label}>Status atual</Text>

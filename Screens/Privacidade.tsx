@@ -1,3 +1,5 @@
+import {PasswordInput} from '../components/PasswordInput';
+import {erroNovaSenha} from '../utils/senha';
 import { corSobreFundo } from '../utils/acessibilidade';
 import { useAccessibility } from '../context/AccessibilityContext';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -68,8 +70,8 @@ export default function Privacidade({ navigation }: any) {
   async function salvarSenha(){
     if(!user?.email)return;
     if(!senhaAtual)return Alert.alert('Senha atual','Informe sua senha atual para confirmar sua identidade.');
-    if(novaSenha.length<6)return Alert.alert('Nova senha','Use pelo menos 6 caracteres.');
-    if(novaSenha!==confirmarSenha)return Alert.alert('Nova senha','A confirmação da nova senha não coincide.');
+    const erro=erroNovaSenha(novaSenha,confirmarSenha);
+    if(erro)return Alert.alert('Nova senha',erro);
     try{
       setProcessando(true);
       const credencial=EmailAuthProvider.credential(user.email,senhaAtual);
@@ -85,6 +87,21 @@ export default function Privacidade({ navigation }: any) {
   }
 
   function abrirExclusao(){
+    if(perfil?.tipo==='morador'){
+      Alert.alert('Excluir sua conta?','Esta ação é definitiva. Seu perfil será removido e você voltará ao login. As entregas já registradas permanecem no histórico da portaria e serão sinalizadas como conta excluída.',[
+        {text:'Cancelar',style:'cancel'},
+        {text:'Excluir conta',style:'destructive',onPress:async()=>{
+          if(processando)return;
+          try{
+            setProcessando(true);
+            const resultado=await excluirMinhaConta();
+            Alert.alert('Conta excluída',resultado.authRemovida?'Seu perfil foi excluído.':'Seu perfil foi excluído e o acesso bloqueado. Por segurança, o Firebase pode exigir um novo login para concluir a remoção da credencial.');
+          }catch(e:any){Alert.alert('Não foi possível excluir',e?.message||'Confira a conexão e tente novamente.');}
+          finally{setProcessando(false);}
+        }}
+      ]);
+      return;
+    }
     setConfirmacaoExcluir('');
     setSenhaExcluir('');
     setModalExcluir(true);
@@ -131,19 +148,19 @@ export default function Privacidade({ navigation }: any) {
       <Bloco icon="chatbubbles-outline" title="Mural do condomínio" colors={colors} styles={styles} iconColor={destaque}>As mensagens e denúncias ficam no seu condomínio. As denúncias não mostram quem denunciou aos demais usuários. Pessoas impedidas de publicar ainda podem ler as mensagens.</Bloco>
       <Bloco icon="shield-checkmark-outline" title="Separação por condomínio" colors={colors} styles={styles} iconColor={destaque}>Cada pessoa só pode consultar e alterar informações permitidas para seu tipo de conta e seu condomínio.</Bloco>
 
-      {!!user&&<View style={styles.dangerCard}>
+      {!!user&&!!perfil&&<View style={styles.dangerCard}>
         <View style={styles.row}><Ionicons name="warning-outline" size={20} color={colors.danger}/><Text style={styles.dangerTitle}>Excluir conta e dados pessoais</Text></View>
-        <Text style={styles.body}>Você pode pedir a exclusão da sua conta e dos seus dados. O responsável pelo Cegonha precisa atender ao pedido. Até lá, sua conta continua ativa.</Text>
-        <TouchableOpacity style={styles.dangerButton} onPress={abrirExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.dangerButtonText}>Solicitar exclusão</Text></TouchableOpacity>
+        <Text style={styles.body}>{perfil?.tipo==='morador'?'Exclua sua conta quando quiser. As encomendas já registradas permanecem no histórico da portaria, sinalizadas como conta excluída.':'Você pode pedir a exclusão da sua conta. O responsável pelo Cegonha precisa atender ao pedido para preservar a administração do condomínio.'}</Text>
+        <TouchableOpacity style={styles.dangerButton} onPress={abrirExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={colors.danger}/><Text style={styles.dangerButtonText}>{processando?'Processando...':perfil?.tipo==='morador'?'Excluir minha conta':'Solicitar exclusão'}</Text></TouchableOpacity>
       </View>}
     </ScrollView>
 
     <Modal visible={modalSenha} transparent animationType={movimentoReduzido?'none':'fade'} onRequestClose={()=>!processando&&setModalSenha(false)}>
       <View style={styles.modalBackdrop}><ScrollView style={styles.modalCard} contentContainerStyle={{padding:18}} keyboardShouldPersistTaps="handled">
-        <View style={styles.modalTop}><View style={{flex:1}}><Text style={styles.modalTitle}>Alterar senha</Text><Text style={styles.modalHelp}>Confirme sua senha atual e escolha uma nova senha com pelo menos 6 caracteres.</Text></View><TouchableOpacity onPress={()=>setModalSenha(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
-        <TextInput style={styles.input} placeholder="Senha atual" secureTextEntry value={senhaAtual} onChangeText={setSenhaAtual}/>
-        <TextInput style={styles.input} placeholder="Nova senha" secureTextEntry value={novaSenha} onChangeText={setNovaSenha}/>
-        <TextInput style={styles.input} placeholder="Confirmar nova senha" secureTextEntry value={confirmarSenha} onChangeText={setConfirmarSenha}/>
+        <View style={styles.modalTop}><View style={{flex:1}}><Text style={styles.modalTitle}>Alterar senha</Text><Text style={styles.modalHelp}>Confirme sua senha atual e escolha uma nova senha com pelo menos 8 caracteres, uma letra e um número.</Text></View><TouchableOpacity onPress={()=>setModalSenha(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
+        <PasswordInput style={styles.input} placeholder="Senha atual" value={senhaAtual} onChangeText={setSenhaAtual}/>
+        <PasswordInput style={styles.input} placeholder="Nova senha" value={novaSenha} onChangeText={setNovaSenha}/>
+        <PasswordInput style={styles.input} placeholder="Confirmar nova senha" value={confirmarSenha} onChangeText={setConfirmarSenha}/>
         <TouchableOpacity style={[styles.primaryButton,processando&&{opacity:.55}]} onPress={salvarSenha} disabled={processando}><Ionicons name="save-outline" size={18} color={corSobreFundo(destaque)}/><Text style={styles.primaryText}>{processando?'Salvando...':'Salvar nova senha'}</Text></TouchableOpacity>
       </ScrollView></View>
     </Modal>
@@ -152,7 +169,7 @@ export default function Privacidade({ navigation }: any) {
       <View style={styles.modalBackdrop}><ScrollView style={styles.modalCard} contentContainerStyle={{padding:18}} keyboardShouldPersistTaps="handled">
         <View style={styles.modalTop}><View style={{flex:1}}><Text style={[styles.modalTitle,{color:colors.danger}]}>Excluir conta</Text><Text style={styles.modalHelp}>Digite EXCLUIR para enviar o pedido. Sua conta será excluída quando o responsável atender à solicitação. {usaSenha?'Também informe sua senha atual.':'Se necessário, saia e entre novamente na conta antes de confirmar.'}</Text></View><TouchableOpacity onPress={()=>setModalExcluir(false)} disabled={processando}><Ionicons name="close" size={23} color={colors.muted}/></TouchableOpacity></View>
         <TextInput style={styles.input} placeholder="Digite EXCLUIR" autoCapitalize="characters" value={confirmacaoExcluir} onChangeText={setConfirmacaoExcluir}/>
-        {usaSenha&&<TextInput style={styles.input} placeholder="Senha atual" secureTextEntry value={senhaExcluir} onChangeText={setSenhaExcluir}/>}        
+        {usaSenha&&<PasswordInput style={styles.input} placeholder="Senha atual" value={senhaExcluir} onChangeText={setSenhaExcluir}/>}        
         <TouchableOpacity style={[styles.deleteConfirmButton,processando&&{opacity:.55}]} onPress={confirmarExclusao} disabled={processando}><Ionicons name="trash-outline" size={18} color={corSobreFundo(colors.danger)}/><Text style={[styles.primaryText,{color:corSobreFundo(colors.danger)}]}>{processando?'Enviando...':'Enviar solicitação'}</Text></TouchableOpacity>
       </ScrollView></View>
     </Modal>
