@@ -220,6 +220,7 @@ export default function Perfil({ navigation }: any) {
     {!perfil.condominioId && <View style={styles.card}>
       <Text style={styles.cardLabel}>{isMorador ? 'VINCULAR CONDOMÍNIO' : 'SOLICITAR ACESSO À PORTARIA'}</Text>
       {!solicitacao || solicitacao.status === 'rejeitada' ? <><TextInput style={styles.input} placeholder="Código, ex.: ABC-2DEF" autoCapitalize="characters" autoCorrect={false} value={codigo} onChangeText={v=>{setCodigo(v);setErroDados('');}}/><TouchableOpacity style={styles.primary} onPress={solicitarCondominio} disabled={salvando}><Text style={styles.primaryText}>Enviar solicitação</Text></TouchableOpacity></> : null}
+      {solicitacao?.status==='rejeitada'&&<Text style={{color:colors.danger,marginBottom:10}}>Sua solicitação foi recusada {ehPortaria?'pelo criador do condomínio':'pela portaria'}.</Text>}
       {solicitacao?.status === 'pendente' && <View style={styles.statusBox}><Ionicons name="time-outline" size={20} color={colors.warning}/><Text style={styles.statusText}>Aguardando aprovação {ehPortaria?'do criador do condomínio':'da portaria'} para {solicitacao.condominioNome}.</Text></View>}
       {solicitacao?.status === 'aprovada' && <><View style={styles.statusBox}><Ionicons name="checkmark-circle-outline" size={20} color={colors.success}/><Text style={styles.statusText}>Sua entrada foi aprovada.</Text></View><TouchableOpacity style={styles.primary} onPress={concluirVinculo}><Text style={styles.primaryText}>Concluir vínculo</Text></TouchableOpacity></>}
     </View>}
