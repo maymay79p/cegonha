@@ -7,26 +7,36 @@ permissions:
 jobs:
   atualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22.13.1
-      - name: Atualizar lockfiles sem alterar versões principais
-        shell: bash
+      - name: Resolver versões indiretas de segurança
         run: |
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          npm audit fix --prefix functions --package-lock-only --ignore-scripts --no-fund || true
-          npm audit --omit=dev --json > /tmp/audit-app.json || true
-          npm audit --prefix functions --omit=dev --json > /tmp/audit-functions.json || true
-          node -e 'for(const n of ["app","functions"]){const a=require("/tmp/audit-"+n+".json");console.log(n,JSON.stringify(a.metadata));for(const [k,v] of Object.entries(a.vulnerabilities||{}))console.log(k,v.severity,v.range,JSON.stringify(v.fixAvailable));}'
-          git diff --stat
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm install --prefix functions --package-lock-only --ignore-scripts --no-audit --no-fund
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json functions/package.json functions/package-lock.json
-          if ! git diff --cached --quiet; then git commit -m "Atualizar dependências com npm audit fix"; git push; fi
-      - name: Verificar instalação reproduzível
-        run: npm ci --no-audit --no-fund && npm run typecheck && npm run test:ocr && npm run test:busca && npm run test:relatorios && npm run test:acessibilidade && npm run check:expo-go
-      - name: Auditoria atual
-        run: npm audit --omit=dev --audit-level=critical
+          if ! git diff --cached --quiet; then git commit -m "Resolver dependências indiretas restantes"; git push; fi
+      - name: Testar aplicativo e dependências
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run test:ocr
+          npm run test:busca
+          npm run test:relatorios
+          npm run test:acessibilidade
+          npm run check:expo-go
+          npx expo install --check
+          npx expo-doctor@latest
+      - name: Testar backend opcional
+        run: |
+          npm ci --prefix functions --no-audit --no-fund
+          npm test --prefix functions
+      - name: Auditoria sem tolerância
+        run: |
+          npm audit --omit=dev --audit-level=low
+          npm audit --prefix functions --omit=dev --audit-level=low
