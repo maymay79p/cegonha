@@ -11,6 +11,7 @@ const carregarTS=caminho=>import(fonteTS(caminho));
 const {repararMeuDiretorio}=await carregarTS('services/diretorio.ts');
 const {removerDadosMorador}=await carregarTS('services/exclusaoMorador.ts');
 const {erroNovaSenha}=await carregarTS('utils/senha.ts');
+const {chaveUnidade,verificarUnidade,sincronizarUnidadesPortaria,prepararMudancaUnidade,reservarUnidade,UNIDADE_OCUPADA}=await carregarTS('services/unidades.ts');
 assert.equal(erroNovaSenha('Teste123!','Teste123!'),'');
 assert.ok(erroNovaSenha('Teste123!','Teste123?'));
 assert.ok(erroNovaSenha('abc','abc'));
@@ -37,6 +38,7 @@ import {
   getDocs,
   getFirestore,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   terminate,
@@ -690,6 +692,51 @@ try {
   assert.equal((await getDoc(doc(db,'contasExcluidas',semUid))).data()?.condominioId,'');
   await deleteUser(auth.currentUser);
   await entrar(MORADOR_EMAIL);
+  // Sincronização de contas legadas e validação antes de criar outra conta.
+  await entrar(PORTARIA_EMAIL);
+  await sincronizarUnidadesPortaria(db,CONDOMINIO_ID);
+  const unidadeLegada=doc(db,'unidadesOcupadas',chaveUnidade(CONDOMINIO_ID,'A','101'));
+  assert.equal((await getDoc(unidadeLegada)).data()?.uid,moradorUid);
+  await signOut(auth);
+  await assert.rejects(verificarUnidade(db,CONDOMINIO_ID,' a ',' 101 '),e=>e.message===UNIDADE_OCUPADA);
+  await verificarUnidade(db,CONDOMINIO_ID,'A','102');
+  await verificarUnidade(db,CONDOMINIO_ID,'B','101');
+  await assert.rejects(getDoc(unidadeLegada),negar,'Consulta sem sessão não revela o ocupante.');
+  await assert.rejects(getDocs(collection(db,'unidadesOcupadas')),negar);
+  const novo=await createUserWithEmailAndPassword(auth,'unidade-nova@cegonha.test',SENHA);
+  await confirmarEmailNoEmulador(novo.user);
+  const novoUid=novo.user.uid;
+  const novoRef=doc(db,'usuarios',novoUid);
+  const perfilNovo={tipo:'morador',nome:'Morador novo',email:'unidade-nova@cegonha.test',condominioId:'',unidadeCondominioId:CONDOMINIO_ID,bloco:'A',apartamento:'101'};
+  await assert.rejects(setDoc(novoRef,perfilNovo),negar,'Não pode criar perfil com unidade reservada sem possuir a reserva.');
+  await assert.rejects(runTransaction(db,async tx=>{
+    const aplicar=await prepararMudancaUnidade(db,tx,novoUid,{},perfilNovo);
+    aplicar();tx.set(novoRef,perfilNovo);
+  }),e=>e.message===UNIDADE_OCUPADA);
+  assert.equal((await getDoc(novoRef)).exists(),false);
+  const livre={...perfilNovo,apartamento:'102'};
+  await runTransaction(db,async tx=>{
+    const aplicar=await prepararMudancaUnidade(db,tx,novoUid,{},livre);
+    aplicar();tx.set(novoRef,livre);
+  });
+  const refLivre=doc(db,'unidadesOcupadas',chaveUnidade(CONDOMINIO_ID,'A','102'));
+  assert.equal((await getDoc(refLivre)).data()?.uid,novoUid);
+  await assert.rejects(runTransaction(db,async tx=>{
+    const p=(await tx.get(novoRef)).data();
+    const aplicar=await prepararMudancaUnidade(db,tx,novoUid,p,{...p,apartamento:'101'});
+    aplicar();tx.update(novoRef,{apartamento:'101'});
+  }),e=>e.message===UNIDADE_OCUPADA);
+  await assert.rejects(updateDoc(novoRef,{apartamento:'101'}),negar);
+  await removerDadosMorador(db,novoUid,async()=>[]);
+  await deleteUser(auth.currentUser);
+  await verificarUnidade(db,CONDOMINIO_ID,'A','102');
+  await assert.rejects(verificarUnidade(db,CONDOMINIO_ID,'A','101'),e=>e.message===UNIDADE_OCUPADA);
+  await entrar(OUTRA_PORTARIA_EMAIL);
+  await sincronizarUnidadesPortaria(db,OUTRO_CONDOMINIO_ID);
+  await signOut(auth);
+  await verificarUnidade(db,OUTRO_CONDOMINIO_ID,'A','101');
+  await entrar(MORADOR_EMAIL);
+  console.log('Unidade legada, duplicidade no cadastro e na edição, privacidade e liberação por exclusão validadas.');
   console.log('Confirmação de senha, exclusão autônoma, entrega pendente preservada e isolamento dos marcadores validados.');
   console.log('Login Google simulado, diretório legado, lista dos dois perfis e isolamento validados.');
   console.log('Fluxos de vínculo, pessoas, OCR confirmado, encomenda, notificação, retirada segura, mural, denúncia, banimento e isolamento entre condomínios validados com sucesso.');

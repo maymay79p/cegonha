@@ -319,6 +319,7 @@ service cloud.firestore {
         && (!reservaExigida(request.resource.data) ||
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bloco','apartamento','condominioId','unidadeCondominioId'])) || temReserva(request.resource.data,uid))
         && (request.resource.data.tipo != 'morador' || request.resource.data.condominioId == '' || request.resource.data.get('unidadeCondominioId','') in ['',request.resource.data.condominioId])
+        && (resource.data.get('unidadeCondominioId','') == '' || request.resource.data.get('unidadeCondominioId','') != '')
         && request.resource.data.nome is string
         && request.resource.data.nome.size() > 0
         && request.resource.data.nome.size() <= 120
