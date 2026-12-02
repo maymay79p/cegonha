@@ -20,13 +20,13 @@ export default function RecuperaSenha({ navigation }: any){
     try{
       setLoading(true);
       await sendPasswordResetEmail(auth,email.trim().toLowerCase());
-      Alert.alert('Pronto','Se existir uma conta com esse e-mail, você receberá as instruções de recuperação.');
+      Alert.alert('Pronto','Se existir uma conta com esse e-mail, você receberá um link para redefinir a senha. Confira a caixa de entrada e, se necessário, a pasta de spam.');
     } catch(e:any){
       const codigo=String(e?.code||'');
       if(codigo.includes('too-many-requests')||codigo.includes('network-request-failed')){
         Alert.alert('Não foi possível processar','Tente novamente mais tarde ou confira sua conexão.');
       }else{
-        Alert.alert('Pronto','Se existir uma conta com esse e-mail, você receberá as instruções de recuperação.');
+        Alert.alert('Pronto','Se existir uma conta com esse e-mail, você receberá um link para redefinir a senha. Confira a caixa de entrada e, se necessário, a pasta de spam.');
       }
     } finally { setLoading(false); }
   }

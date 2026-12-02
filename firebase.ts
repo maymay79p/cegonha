@@ -24,6 +24,10 @@ try {
   auth = getAuth(app);
 }
 
+// E-mails e ações de autenticação do Firebase em português do Brasil.
+// Usa os modelos nativos, sem domínio próprio ou serviço de envio externo.
+auth.languageCode = 'pt-BR';
+
 // Proteção adicional: o Firestore normalmente rejeita qualquer campo `undefined`,
 // inclusive quando ele aparece dentro de arrays/objetos aninhados. Mantemos os
 // serviços normalizando os dados e também ativamos esta salvaguarda global para
