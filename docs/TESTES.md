@@ -13,6 +13,10 @@ O Cegonha possui validação automática no GitHub Actions e testes de regras ex
 | Solicitar vínculo | ✅ |
 | Portaria aprovar vínculo | ✅ |
 | Morador concluir vínculo | ✅ |
+| Confirmação de senha | Teste da validação |
+| Exclusão de morador com entrega pendente | Emulador Auth/Firestore |
+| Duplicidade e liberação da unidade | Emulador Firestore |
+| Aprovação exclusiva do criador e limite de portarias | Emulador Firestore |
 | Isolamento de dados privados | ✅ |
 | Registrar encomenda | ✅ |
 | Persistir resultado de OCR confirmado | ✅ |
@@ -31,12 +35,14 @@ O Cegonha possui validação automática no GitHub Actions e testes de regras ex
 | Regra opcional (fora do Spark) de autenticação recente para exclusão | ✅ unitário em Functions |
 | Anonimização de histórico no backend opcional | ✅ unitário em Functions |
 | TypeScript | ✅ |
-| Expo Doctor | ✅ |
+| Expo Doctor | Etapa do CI; consultar execução |
 | Bundle Expo Go | ✅ |
-| Prebuild Android | ✅ |
-| APK Android de validação | ✅ gerada pelo CI quando a pipeline passa |
-| Auditoria de dependências | ✅ |
-| Busca de padrões de credenciais privadas | ✅ |
+| Prebuild Android | Etapa do CI; consultar execução |
+| APK Android de validação | Gerada quando a etapa de compilação conclui |
+| Auditoria de dependências | Executada pelo CI; consultar resultado atual |
+| Busca de padrões de credenciais privadas | Etapa do CI; consultar execução |
+
+Os resultados desta matriz indicam cobertura ou etapas previstas, não garantia de aprovação de toda execução. Em 02/12/2026, o commit `72916c4` passou no TypeScript, parser, pesquisa, relatórios, acessibilidade, emuladores e bundle Expo Go; a auditoria registrou 11 vulnerabilidades e bloqueou as etapas seguintes. O resultado atualizado deve ser consultado na aba Actions após a manutenção.
 
 ## Teste de ponta a ponta no emulador
 

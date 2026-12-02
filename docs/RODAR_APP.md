@@ -3,7 +3,7 @@
 1. Atualize o repositório e execute `npm ci`.
 2. Faça login com `npx firebase-tools@latest login`.
 3. Publique as regras com `npm run firebase:deploy` (projeto cegonha-43403).
-4. Inicie com `npm start` ou gere sua build Android habitual.
+4. Inicie com `npm run go` ou use a APK preview. Para cadastros antigos, abra primeiro a conta criadora do condomínio e sincronize as unidades; reautorize a segunda portaria se necessário.
 
 Não é necessário publicar Cloud Functions, ativar Blaze ou configurar Secret Manager.
 

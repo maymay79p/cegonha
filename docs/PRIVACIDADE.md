@@ -1,40 +1,27 @@
 # Privacidade e tratamento de dados
 
-Este documento descreve as decisões técnicas do Cegonha relacionadas a privacidade. Ele não substitui orientação jurídica.
+Este documento descreve o protótipo acadêmico, não constitui política de privacidade para um serviço comercial nem certificação de conformidade legal.
 
 ## Dados utilizados
 
-O Cegonha pode utilizar nome, e-mail, CPF, telefone, bloco, apartamento, vínculo com condomínio, foto opcional de perfil e registros relacionados a encomendas. Esses dados são usados para identificar corretamente o destinatário, permitir comunicação operacional e manter rastreabilidade das entregas.
+Nome, e-mail, CPF, telefone, bloco, apartamento, endereço de entrega, vínculo com condomínio, foto opcional e registros de encomendas são utilizados para identificação e organização do fluxo. Use dados fictícios durante a demonstração.
 
 ## OCR
 
-Para reconhecer uma etiqueta, o aplicativo envia temporariamente uma versão comprimida da imagem ao **OCR.Space por HTTPS**. O Cegonha não salva a foto da etiqueta nem o texto bruto reconhecido no Firestore. Depois da confirmação da Portaria, ficam somente os campos relevantes e métricas acadêmicas da leitura.
+O aplicativo envia uma imagem comprimida da etiqueta por HTTPS ao OCR.Space e interpreta o texto retornado. Não persiste a foto da etiqueta nem o texto bruto no Firestore. Isso não é uma garantia sobre o tratamento ou retenção pelo serviço externo. A portaria deve confirmar o destinatário e evitar fotografar informações desnecessárias.
 
-## Separação por condomínio
+## Acesso
 
-As Firestore Rules limitam acesso conforme autenticação, perfil e condomínio. Moradores não podem listar perfis privados alheios; a Portaria acessa apenas os dados necessários ao condomínio ao qual está vinculada.
+O perfil privado é legível pelo titular. O diretório contém dados operacionais mínimos do condomínio, e o endereço completo é restrito ao titular e à portaria autorizada. O CPF não é um campo da busca OCR. A verificação de disponibilidade de unidades não revela a identidade do ocupante para quem não possui autorização. O código de condomínio não autoriza por si só o ingresso; a segunda portaria depende do criador. Denúncias novas separam a autoria privada da moderação.
 
-## Exclusão de conta
+## Exclusão de conta no modo Spark
 
-A tela **Privacidade e segurança** oferece exclusão de conta. A operação:
+O morador confirma a exclusão na tela Privacidade e segurança, sem autorização da portaria. O fluxo remove perfil, diretório, endereço, foto, identificadores e registros pessoais consultados de previsões, pedidos de vínculo, avisos e dispositivos push. A reserva da unidade é liberada quando pertence à conta. Um marcador mínimo em `contasExcluidas` bloqueia acesso e sinaliza registros operacionais da portaria.
 
-- exige autenticação recente;
-- remove perfil, diretório, foto, tokens de push e identificadores de unicidade;
-- remove previsões e solicitações pessoais que já não precisam permanecer;
-- anonimiza autoria em registros comunitários e operacionais que precisam ser preservados;
-- anonimiza encomendas/auditorias em vez de apagar o histórico do condomínio;
-- impede a exclusão da última conta da Portaria para não deixar o condomínio sem responsável.
+Encomendas e histórico permanecem; nomes, identificadores, publicações antigas e outros registros históricos podem continuar armazenados. Não se trata de anonimização integral. A credencial do Authentication é apagada quando permitido; se o Firebase exigir autenticação recente, a sessão é encerrada e o acesso permanece bloqueado até que a credencial possa ser removida.
 
-A exclusão é executada por uma Cloud Function com privilégios administrativos, evitando que o cliente receba permissões amplas de exclusão no Firestore.
+A portaria possui solicitação administrativa de exclusão, sem remoção automática nem transferência de titularidade. A implementação privilegiada em Cloud Functions é opcional e não está ativa na versão Spark.
 
-## Segredos e credenciais
+## Credenciais e limites
 
-Arquivos `.env`, contas de serviço e chaves privadas não devem ser versionados. O CI procura assinaturas comuns de credenciais privadas. Identificadores públicos do Firebase/OAuth podem existir no cliente; a segurança depende principalmente de Authentication, Firestore Rules e configuração correta do backend.
-
-## Revisão de privacidade
-
-O documento `usuarios` é legível somente pelo próprio titular. O OCR e a busca de destinatários consultam o diretório mínimo. Denúncias novas separam autoria privada e conteúdo de moderação; o aviso não identifica o denunciante. Denúncias antigas precisam de migração administrativa antes de reaparecer na central anônima.
-
-## Modo Spark
-
-A exclusão automática descrita anteriormente pertence ao backend opcional e não está ativa no plano gratuito. A solicitação privada fica em `solicitacoesExclusaoConta/{uid}`. O responsável deve conferir o vínculo de portaria, processar a remoção/anomização dos registros pessoais (inclusive códigos privados e identificadores) e excluir a conta no Authentication pelo console. Não apagar apenas o usuário do Auth, pois isso deixa dados no Firestore. Não há registro de tokens push no fluxo ativo do aplicativo.
+Não versionar chaves privadas, contas de serviço ou arquivos de segredos. Configurações públicas Firebase/OAuth não substituem as regras de autorização. A chave pública OCR incluída no bundle não deve ser secreta ou paga. Antes de qualquer uso real, revisar retenção, direitos dos titulares, segurança das dependências, controle de tentativas de retirada e procedimentos administrativos.

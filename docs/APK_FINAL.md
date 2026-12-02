@@ -21,14 +21,14 @@ O workflow `Validar Cegonha` também executa `expo prebuild` e compila `android/
 3. Gere a APK final com `npm run build:final:android` ou baixe o artifact da execução verde mais recente do GitHub Actions.
 4. Instale em um aparelho Android real.
 5. Teste cadastro/login, vínculo, OCR, registro de encomenda, aviso ao Morador e retirada.
-6. Teste Google Sign-In e push remoto somente na build nativa corretamente configurada.
+6. Teste Google Sign-In na build nativa corretamente configurada. Push remoto não está ativo no modo Spark.
 
-## Firebase de produção
+## Firebase da demonstração
 
-As Firestore Rules e as Cloud Functions da versão final devem ser publicadas antes da demonstração completa:
+Publique somente as Firestore Rules se houver alterações:
 
 ```bash
 npm run firebase:deploy:prod
 ```
 
-Esse comando exige uma conta autenticada com permissão no projeto Firebase `cegonha-43403` e, para Functions agendadas/push, recursos de Cloud Functions habilitados no projeto.
+Esse comando publica apenas regras e exige conta autenticada com permissão no projeto Firebase `cegonha-43403`. Cloud Functions são opcionais e não precisam ser publicadas para o TCC. Uma APK debug de CI pode exigir Metro; prefira a APK preview já validada no aparelho para a demonstração independente.
