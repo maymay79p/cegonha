@@ -22,7 +22,7 @@ import { formatarCPF, formatarTelefoneBR, somenteDigitos, validarCPF, validarTel
 import { radius, shadow, ThemeColors } from '../theme';
 
 export default function Perfil({ navigation }: any) {
-  const { perfil, user, recarregarPerfil } = useAuth();
+  const { perfil, user, recarregarPerfil, portariaLiberada } = useAuth();
   const { colors, mode, setMode } = useTheme();
   const feedback = useFeedback();
   const ehPortaria = perfil?.tipo === 'porteiro';
@@ -213,13 +213,14 @@ export default function Perfil({ navigation }: any) {
     <View style={styles.card}>
       <Text style={styles.cardLabel}>CONDOMÍNIO</Text><Text style={styles.condoName}>{perfil.condominioNome || 'Ainda sem condomínio vinculado'}</Text>
       {!!perfil.condominioCodigo && <TouchableOpacity style={styles.codeRow} onPress={copiarCodigo}><Text style={styles.code}>{perfil.condominioCodigo}</Text><Ionicons name="copy-outline" size={17} color={colors.muted}/><Text style={styles.copyText}>Copiar</Text></TouchableOpacity>}
-      {!!perfil.condominioId && <TouchableOpacity style={styles.menuRow} onPress={()=>navigation.navigate('Condominio')}><View style={styles.menuLeft}><Ionicons name="location-outline" size={21} color={colors.text}/><Text style={styles.menuText}>Endereço e localização no mapa</Text></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>}
+      {ehPortaria&&!!perfil.condominioId&&!portariaLiberada&&<Text style={{color:colors.warning,marginTop:10}}>Acesso à portaria bloqueado até que o criador do condomínio autorize esta conta. O limite é de duas portarias.</Text>}
+      {!!perfil.condominioId && (!ehPortaria||portariaLiberada) && <TouchableOpacity style={styles.menuRow} onPress={()=>navigation.navigate('Condominio')}><View style={styles.menuLeft}><Ionicons name="location-outline" size={21} color={colors.text}/><Text style={styles.menuText}>Endereço e localização no mapa</Text></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>}
     </View>
 
     {!perfil.condominioId && <View style={styles.card}>
       <Text style={styles.cardLabel}>{isMorador ? 'VINCULAR CONDOMÍNIO' : 'SOLICITAR ACESSO À PORTARIA'}</Text>
       {!solicitacao || solicitacao.status === 'rejeitada' ? <><TextInput style={styles.input} placeholder="Código, ex.: ABC-2DEF" autoCapitalize="characters" autoCorrect={false} value={codigo} onChangeText={v=>{setCodigo(v);setErroDados('');}}/><TouchableOpacity style={styles.primary} onPress={solicitarCondominio} disabled={salvando}><Text style={styles.primaryText}>Enviar solicitação</Text></TouchableOpacity></> : null}
-      {solicitacao?.status === 'pendente' && <View style={styles.statusBox}><Ionicons name="time-outline" size={20} color={colors.warning}/><Text style={styles.statusText}>Aguardando aprovação da portaria para {solicitacao.condominioNome}.</Text></View>}
+      {solicitacao?.status === 'pendente' && <View style={styles.statusBox}><Ionicons name="time-outline" size={20} color={colors.warning}/><Text style={styles.statusText}>Aguardando aprovação {ehPortaria?'do criador do condomínio':'da portaria'} para {solicitacao.condominioNome}.</Text></View>}
       {solicitacao?.status === 'aprovada' && <><View style={styles.statusBox}><Ionicons name="checkmark-circle-outline" size={20} color={colors.success}/><Text style={styles.statusText}>Sua entrada foi aprovada.</Text></View><TouchableOpacity style={styles.primary} onPress={concluirVinculo}><Text style={styles.primaryText}>Concluir vínculo</Text></TouchableOpacity></>}
     </View>}
 

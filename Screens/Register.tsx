@@ -1,3 +1,4 @@
+import {verificarVagaPortaria,LIMITE_PORTARIA} from '../services/portarias';
 import {verificarUnidade,UNIDADE_OCUPADA} from '../services/unidades';
 import {PasswordInput} from '../components/PasswordInput';
 import {erroNovaSenha} from '../utils/senha';
@@ -166,6 +167,7 @@ export default function Register({ route, navigation }: any) {
     if (precisaCodigoPorteiro) {
       condominioPorteiro = await buscarCondominioPorCodigo(codigoCondominio);
       if (!condominioPorteiro) throw new Error('Código de condomínio inválido. Confira o código informado.');
+      await verificarVagaPortaria(db,condominioPorteiro.id,usuarioAutenticado?.uid);
     }
     if (temCodigoMorador) {
       const condominioMorador = await buscarCondominioPorCodigo(codigoCondominio);
@@ -245,6 +247,11 @@ export default function Register({ route, navigation }: any) {
       return { perfil:dados, solicitacaoErro:'' };
     }
 
+    if(pendente.tipo==='porteiro'&&pendente.modoPorteiro==='entrar'){
+      const condo=await buscarCondominioPorCodigo(pendente.codigoCondominio);
+      if(!condo)throw new Error('Código de condomínio inválido.');
+      await verificarVagaPortaria(db,condo.id,user.uid);
+    }
     const perfilCriado = montarPerfil(user, pendente);
     let unidadeCondominioId='';
     if(pendente.tipo==='morador'&&pendente.codigoCondominio.trim()){
@@ -292,7 +299,7 @@ export default function Register({ route, navigation }: any) {
     if (pendente.tipo === 'morador') return 'E-mail confirmado e conta criada. Você pode vincular o condomínio depois pelo Perfil.';
     if (pendente.modoPorteiro === 'entrar') return solicitacaoErro
       ? 'E-mail confirmado. Não foi possível enviar o pedido de acesso à portaria; tente novamente pelo Perfil.'
-      : 'E-mail confirmado. Seu pedido para entrar como Portaria foi enviado e aguarda aprovação de uma conta da portaria já vinculada.';
+      : 'E-mail confirmado. Seu pedido para entrar como Portaria foi enviado e aguarda aprovação de a conta de portaria que criou o condomínio.';
     return 'E-mail confirmado, cadastro da portaria concluído e condomínio criado.';
   }
 
@@ -315,7 +322,7 @@ export default function Register({ route, navigation }: any) {
       feedback.notify(mensagemConclusao(dados, resultado.solicitacaoErro), { title:'Cadastro confirmado', tone: resultado.solicitacaoErro ? 'warning' : 'success', durationMs:5200 });
       return true;
     } catch (e:any) {
-      if(e?.message===UNIDADE_OCUPADA){setAguardandoEmail(false);setErroFormulario(e.message);}
+      if(e?.message===UNIDADE_OCUPADA||e?.message===LIMITE_PORTARIA){setAguardandoEmail(false);setErroFormulario(e.message);}
       feedback.alert('Não foi possível concluir o cadastro', e?.message || 'Tente novamente em instantes.', undefined, 'danger');
       return false;
     } finally {

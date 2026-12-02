@@ -34,11 +34,15 @@ type AuthContextType = {
   loading: boolean;
   diretorio: Record<string,{nome:string;tipo:string;bloco?:string;apartamento?:string}>;
   contasExcluidas: Record<string,boolean>;
+  portariaCriadora:boolean;
+  segundaPortariaUid:string;
+  portariaLiberada:boolean;
+  portariaVerificando:boolean;
   recarregarPerfil: () => Promise<void>;
   aplicarPerfilLocal: (perfil: PerfilUsuario) => Promise<void>;
 };
 
-const AuthContext = createContext<AuthContextType>({ user: null, perfil: null, loading: true, diretorio:{}, contasExcluidas:{}, recarregarPerfil: async () => {}, aplicarPerfilLocal: async () => {} });
+const AuthContext = createContext<AuthContextType>({ user: null, perfil: null, loading: true, diretorio:{}, contasExcluidas:{}, portariaCriadora:false, segundaPortariaUid:'', portariaLiberada:false, portariaVerificando:true, recarregarPerfil: async () => {}, aplicarPerfilLocal: async () => {} });
 const LEGACY_CACHE_PREFIX = '@cegonha/perfil:';
 
 function chaveCacheLegado(uid: string) {
@@ -59,24 +63,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
   const [loading, setLoading] = useState(true);
+  const [controlePortaria,setControlePortaria]=useState<{chave:string;criador:string;segundo:string;condoPronto:boolean;vagaPronta:boolean}>({chave:'',criador:'',segundo:'',condoPronto:false,vagaPronta:false});
+  const chavePortaria=perfil?.tipo==='porteiro'&&perfil.condominioId?perfil.id+'|'+perfil.condominioId:'';
+  const controleAtual=!!chavePortaria&&controlePortaria.chave===chavePortaria;
+  const portariaCriadora=controleAtual&&controlePortaria.criador===perfil?.id;
+  const segundaPortariaUid=controleAtual?controlePortaria.segundo:'';
+  const portariaLiberada=!!(controleAtual&&controlePortaria.condoPronto&&controlePortaria.vagaPronta&&(portariaCriadora||segundaPortariaUid===perfil?.id));
+  const portariaVerificando=!!chavePortaria&&(!controleAtual||!controlePortaria.condoPronto||!controlePortaria.vagaPronta);
+  useEffect(()=>{
+    if(!user||!chavePortaria||!perfil?.condominioId)return;
+    const inicial={chave:chavePortaria,criador:'',segundo:'',condoPronto:false,vagaPronta:false};
+    setControlePortaria(inicial);
+    const atualizar=(dados:Partial<typeof inicial>)=>setControlePortaria(atual=>atual.chave===chavePortaria?{...atual,...dados}:atual);
+    const a=onSnapshot(doc(db,'condominios',perfil.condominioId),snap=>atualizar({criador:String(snap.data()?.criadoPor||''),condoPronto:true}),()=>atualizar({criador:'',condoPronto:true}));
+    const b=onSnapshot(doc(db,'portariasCondominio',perfil.condominioId),snap=>atualizar({segundo:String(snap.data()?.segundoUid||''),vagaPronta:true}),()=>atualizar({segundo:'',vagaPronta:true}));
+    return()=>{a();b();};
+  },[user?.uid,chavePortaria]);
   const [diretorio,setDiretorio]=useState<AuthContextType['diretorio']>({});
   useEffect(()=>{
     setDiretorio({});
-    if(!user||user.uid!==perfil?.id||!perfil.condominioId)return;
+    if(!user||user.uid!==perfil?.id||!perfil.condominioId||(perfil.tipo==='porteiro'&&!portariaLiberada))return;
     return onSnapshot(query(collection(db,'diretorioUsuarios'),where('condominioId','==',perfil.condominioId)),snap=>{
       const mapa:AuthContextType['diretorio']={};
       snap.docs.forEach(d=>{const v=d.data();mapa[d.id]={nome:String(v.nome||''),tipo:String(v.tipo||''),bloco:v.bloco||'',apartamento:v.apartamento||''};});
       setDiretorio(mapa);
     },()=>setDiretorio({}));
-  },[user?.uid,perfil?.id,perfil?.condominioId]);
+  },[user?.uid,perfil?.id,perfil?.condominioId,portariaLiberada]);
   const [contasExcluidas,setContasExcluidas]=useState<Record<string,boolean>>({});
   useEffect(()=>{
     setContasExcluidas({});
-    if(!user||user.uid!==perfil?.id||perfil.tipo!=='porteiro'||!perfil.condominioId)return;
+    if(!user||user.uid!==perfil?.id||perfil.tipo!=='porteiro'||!perfil.condominioId||!portariaLiberada)return;
     return onSnapshot(query(collection(db,'contasExcluidas'),where('condominioId','==',perfil.condominioId)),snap=>{
       setContasExcluidas(Object.fromEntries(snap.docs.map(d=>[d.id,true])));
     },()=>setContasExcluidas({}));
-  },[user?.uid,perfil?.id,perfil?.tipo,perfil?.condominioId]);
+  },[user?.uid,perfil?.id,perfil?.tipo,perfil?.condominioId,portariaLiberada]);
   const perfilRef = useRef<PerfilUsuario | null>(null);
 
   async function aplicarPerfilLocal(dados: PerfilUsuario) {
@@ -196,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.uid, user?.emailVerified, perfil?.id, perfil?.nome, perfil?.tipo, perfil?.condominioId, perfil?.bloco, perfil?.apartamento, perfil?.cpf, perfil?.telefone, perfil?.email, perfil?.cep, perfil?.rua, perfil?.numero, perfil?.bairro, perfil?.cidade, perfil?.estado]);
 
 
-  return <AuthContext.Provider value={{ user, perfil, loading, diretorio, contasExcluidas, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, perfil, loading, diretorio, contasExcluidas, portariaCriadora, segundaPortariaUid, portariaLiberada, portariaVerificando, recarregarPerfil, aplicarPerfilLocal }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() { return useContext(AuthContext); }

@@ -33,11 +33,23 @@ service cloud.firestore {
         && (p.get('unidadeCondominioId','') != '' || exists(/databases/$(database)/documents/unidadesProntas/$(escopoUnidade(p))));
     }
     function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function criadorCondominio(id) {
+      return id is string && id.size() > 0
+        && get(/databases/$(database)/documents/condominios/$(id)).data.criadoPor == request.auth.uid;
+    }
+    function segundaPortaria(id,uid) {
+      return exists(/databases/$(database)/documents/portariasCondominio/$(id))
+        && get(/databases/$(database)/documents/portariasCondominio/$(id)).data.segundoUid == uid;
+    }
+    function portariaAutorizada(id) {
+      return criadorCondominio(id) || segundaPortaria(id,request.auth.uid);
+    }
     function porteiro() {
       return logado()
         && perfil().tipo == 'porteiro'
         && perfil().get('condominioId', '') is string
-        && perfil().get('condominioId', '').size() > 0;
+        && perfil().get('condominioId', '').size() > 0
+        && portariaAutorizada(perfil().condominioId);
     }
     function morador() { return logado() && perfil().tipo == 'morador'; }
 
@@ -45,7 +57,8 @@ service cloud.firestore {
       return logado()
         && id is string
         && id.size() > 0
-        && perfil().get('condominioId', '') == id;
+        && perfil().get('condominioId', '') == id
+        && (perfil().tipo != 'porteiro' || portariaAutorizada(id));
     }
 
     function usuarioExiste(uid) {
@@ -98,7 +111,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.moradorId == request.auth.uid
         && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.condominioId == novoCondominioId
         && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.status == 'aprovada'
-        && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.get('solicitanteTipo', 'morador') == perfil().tipo;
+        && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.get('solicitanteTipo', 'morador') == perfil().tipo
+        && (perfil().tipo != 'porteiro' || segundaPortaria(novoCondominioId,request.auth.uid));
     }
 
     function banidoNoMural(condominioId, uid) {
@@ -220,6 +234,34 @@ service cloud.firestore {
         && request.resource.data.nome.size() <= 160
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome','endereco','atualizadoEm']);
       allow delete: if false;
+    }
+
+    // Uma única vaga adicional, reservada atomicamente pelo criador.
+    // A conta que recebe a vaga não pode autorizar outra nem trocar seu titular.
+    match /portariasCondominio/{condominioId} {
+      function solicitacaoDaVaga(uid) {
+        let id = uid + '_' + condominioId;
+        return existsAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id))
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.moradorId == uid
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.condominioId == condominioId
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.get('solicitanteTipo','morador') == 'porteiro'
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.status == 'aprovada'
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.decididoPorId == request.auth.uid;
+      }
+      allow get: if resource == null || (logado() &&
+        (resource.data.segundoUid == request.auth.uid || criadorCondominio(condominioId)
+          || (perfil().tipo == 'porteiro' && perfil().get('condominioId','') == condominioId)));
+      allow list: if false;
+      allow create: if porteiro() && mesmoCondominio(condominioId) && criadorCondominio(condominioId)
+        && request.resource.data.keys().hasOnly(['segundoUid','autorizadoPor'])
+        && request.resource.data.autorizadoPor == request.auth.uid
+        && request.resource.data.segundoUid is string && request.resource.data.segundoUid != request.auth.uid
+        && usuarioExiste(request.resource.data.segundoUid)
+        && get(/databases/$(database)/documents/usuarios/$(request.resource.data.segundoUid)).data.tipo == 'porteiro'
+        && ((get(/databases/$(database)/documents/usuarios/$(request.resource.data.segundoUid)).data.get('condominioId','') == ''
+          && solicitacaoDaVaga(request.resource.data.segundoUid))
+          || usuarioNoCondominio(request.resource.data.segundoUid,condominioId));
+      allow update, delete: if false;
     }
 
     match /condominioDetalhes/{condominioId} {
@@ -456,6 +498,7 @@ service cloud.firestore {
         && request.resource.data.status == 'pendente'
         && (perfil().tipo != 'morador' || !exists(/databases/$(database)/documents/unidadesProntas/$(request.resource.data.condominioId)) || (perfil().get('unidadeCondominioId','') == request.resource.data.condominioId && temReserva(perfil(),request.auth.uid)))
         && request.resource.data.get('solicitanteTipo', 'morador') == perfil().tipo
+        && (perfil().tipo != 'porteiro' || !exists(/databases/$(database)/documents/portariasCondominio/$(request.resource.data.condominioId)))
         && request.resource.data.condominioId is string
         && request.resource.data.condominioId.size() == 7
         && id == request.auth.uid + '_' + request.resource.data.condominioId
@@ -476,6 +519,10 @@ service cloud.firestore {
           && mesmoCondominio(resource.data.condominioId)
           && resource.data.status == 'pendente'
           && request.resource.data.status in ['aprovada', 'rejeitada']
+          && (resource.data.get('solicitanteTipo','morador') != 'porteiro' ||
+            (criadorCondominio(resource.data.condominioId) && (request.resource.data.status == 'rejeitada' ||
+              (existsAfter(/databases/$(database)/documents/portariasCondominio/$(resource.data.condominioId)) &&
+               getAfter(/databases/$(database)/documents/portariasCondominio/$(resource.data.condominioId)).data.segundoUid == resource.data.moradorId))))
           && request.resource.data.moradorId == resource.data.moradorId
           && request.resource.data.condominioId == resource.data.condominioId
           && request.resource.data.get('solicitanteTipo', 'morador') == resource.data.get('solicitanteTipo', 'morador')
@@ -494,6 +541,7 @@ service cloud.firestore {
             (
               resource.data.status in ['pendente', 'rejeitada']
               && request.resource.data.status == 'pendente'
+              && (perfil().tipo != 'porteiro' || !exists(/databases/$(database)/documents/portariasCondominio/$(resource.data.condominioId)))
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm'])
             )
             ||

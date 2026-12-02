@@ -1,3 +1,4 @@
+import {dadosSegundaPortaria,LIMITE_PORTARIA} from '../services/portarias';
 import { corSobreFundo } from '../utils/acessibilidade';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -13,7 +14,7 @@ import { correspondeBusca, montarTextoBuscaPessoa } from '../utils/busca';
 import { radius, ThemeColors } from '../theme';
 
 export default function SolicitacoesCondominio({ navigation }: any) {
-  const { perfil , diretorio } = useAuth();
+  const { perfil , diretorio, portariaCriadora, segundaPortariaUid } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [itens, setItens] = useState<any[]>([]);
@@ -39,12 +40,15 @@ export default function SolicitacoesCondominio({ navigation }: any) {
 
   async function decidir(item: any, status: 'aprovada' | 'rejeitada') {
     if (!perfil?.id || !perfil?.condominioId || processandoId) return;
+    if(item.solicitanteTipo==='porteiro'&&!portariaCriadora)return Alert.alert('Acesso restrito','Somente a portaria que criou o condomínio pode decidir este cadastro.');
+    if(item.solicitanteTipo==='porteiro'&&status==='aprovada'&&segundaPortariaUid&&segundaPortariaUid!==item.moradorId)return Alert.alert('Limite de portaria',LIMITE_PORTARIA);
     try {
       setProcessandoId(item.id);
       const solicitacaoRef = doc(db, 'solicitacoesCondominio', item.id);
       const notificacaoRef = doc(collection(db, 'notificacoes'));
       const auditoriaRef = doc(collection(db, 'auditoria'));
       const batch = writeBatch(db);
+      if(item.solicitanteTipo==='porteiro'&&status==='aprovada'&&!segundaPortariaUid)batch.set(doc(db,'portariasCondominio',perfil.condominioId),dadosSegundaPortaria(item.moradorId,perfil.id));
       batch.update(solicitacaoRef, {
         status,
         decididoPorId: perfil.id,
@@ -84,8 +88,17 @@ export default function SolicitacoesCondominio({ navigation }: any) {
     }
   }
 
+  async function autorizarLegado(uid:string){
+    if(!perfil?.id||!perfil.condominioId||!portariaCriadora||segundaPortariaUid||processandoId)return;
+    Alert.alert('Autorizar esta portaria?','Esta conta ocupará a única vaga adicional do condomínio.',[{text:'Cancelar',style:'cancel'},{text:'Autorizar',onPress:async()=>{
+      try{setProcessandoId(uid);const batch=writeBatch(db);
+        batch.set(doc(db,'portariasCondominio',perfil.condominioId),dadosSegundaPortaria(uid,perfil.id));await batch.commit();
+      }catch(e:any){Alert.alert('Não foi possível autorizar',e?.message||LIMITE_PORTARIA);}finally{setProcessandoId('');}
+    }}]);
+  }
   if (perfil?.tipo !== 'porteiro') return null;
-  const pendentes = itens.filter(i => i.status === 'pendente');
+  const legados=portariaCriadora&&!segundaPortariaUid?Object.entries(diretorio).filter(([uid,p])=>uid!==perfil.id&&p.tipo==='porteiro'):[];
+  const pendentes = itens.filter(i => i.status === 'pendente' && (i.solicitanteTipo!=='porteiro'||portariaCriadora));
   const exibidas = pendentes.filter(item => correspondeBusca(montarTextoBuscaPessoa({
     ...item,
     nome: item.moradorNome,
@@ -93,13 +106,15 @@ export default function SolicitacoesCondominio({ navigation }: any) {
   }), busca));
 
   return <SafeAreaView style={styles.safe}>
-    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text} /></TouchableOpacity><View style={{flex:1}}><Text style={styles.eyebrow}>CONDOMÍNIO</Text><Text style={styles.title}>Solicitações de entrada</Text><Text style={styles.subtitle}>Aprove moradores e novas contas da portaria somente quando reconhecer a pessoa solicitante.</Text></View></View>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityLabel="Voltar"><Ionicons name="arrow-back" size={22} color={colors.text} /></TouchableOpacity><View style={{flex:1}}><Text style={styles.eyebrow}>CONDOMÍNIO</Text><Text style={styles.title}>Solicitações de entrada</Text><Text style={styles.subtitle}>{portariaCriadora?'Somente você pode autorizar a segunda portaria. O limite é de duas contas.':'Aprove moradores somente quando reconhecer a pessoa solicitante.'}</Text></View></View>
     <View style={styles.search}><Ionicons name="search-outline" size={19} color={colors.muted}/><TextInput style={styles.searchInput} placeholder="Nome, bloco, apartamento ou e-mail" value={busca} onChangeText={setBusca}/>{!!busca&&<TouchableOpacity onPress={()=>setBusca('')} accessibilityLabel="Limpar busca"><Ionicons name="close-circle" size={19} color={colors.muted}/></TouchableOpacity>}</View>
-    {loading ? <LoadingCards /> : <FlatList contentContainerStyle={styles.list} data={exibidas} keyExtractor={i => i.id} ListEmptyComponent={<EmptyState icon="people-outline" title={pendentes.length ? 'Nenhuma solicitação encontrada' : 'Tudo em dia'} text={pendentes.length ? 'Tente buscar por nome, bloco, apartamento ou e-mail.' : 'Não há moradores aguardando aprovação.'} />} renderItem={({item}) => {
+    {loading ? <LoadingCards /> : <FlatList contentContainerStyle={styles.list} data={exibidas} keyExtractor={i => i.id} ListHeaderComponent={legados.length?<View style={styles.card}><Text style={styles.name}>Portarias de cadastros anteriores</Text><Text style={styles.meta}>Autorize apenas uma conta conhecida para ocupar a segunda vaga.</Text>{legados.map(([uid,p])=><TouchableOpacity key={uid} style={[styles.approve,{marginTop:10}]} onPress={()=>autorizarLegado(uid)} disabled={!!processandoId}><Text style={styles.approveText}>Autorizar {p.nome}</Text></TouchableOpacity>)}</View>:null} ListEmptyComponent={<EmptyState icon="people-outline" title={pendentes.length ? 'Nenhuma solicitação encontrada' : 'Tudo em dia'} text={pendentes.length ? 'Tente buscar por nome, bloco, apartamento ou e-mail.' : 'Não há moradores aguardando aprovação.'} />} renderItem={({item}) => {
       const ocupado = processandoId === item.id;
+      const semVaga=item.solicitanteTipo==='porteiro'&&!!segundaPortariaUid&&segundaPortariaUid!==item.moradorId;
       return <View style={styles.card}>
         <Text style={styles.name}>{diretorio[item.moradorId]?.nome||item.moradorNome}</Text><Text style={styles.meta}>{item.solicitanteTipo === 'porteiro' ? 'Acesso solicitado: Portaria' : `Bloco ${item.bloco || '-'} · Ap. ${item.apartamento || '-'}`}</Text><Text style={styles.meta}>{item.email || ''}</Text>
-        <View style={styles.actions}><TouchableOpacity style={[styles.reject, ocupado && styles.disabled]} onPress={() => decidir(item, 'rejeitada')} disabled={!!processandoId}><Text style={styles.rejectText}>{ocupado ? 'Salvando...' : 'Recusar'}</Text></TouchableOpacity><TouchableOpacity style={[styles.approve, ocupado && styles.disabled]} onPress={() => decidir(item, 'aprovada')} disabled={!!processandoId}><Ionicons name="checkmark" size={18} color={corSobreFundo(colors.porter)} /><Text style={styles.approveText}>{ocupado ? 'Salvando...' : 'Aprovar'}</Text></TouchableOpacity></View>
+        {semVaga&&<Text style={[styles.meta,{color:colors.danger}]}>Limite de duas contas atingido. Recuse esta solicitação.</Text>}
+        <View style={styles.actions}><TouchableOpacity style={[styles.reject, ocupado && styles.disabled]} onPress={() => decidir(item, 'rejeitada')} disabled={!!processandoId}><Text style={styles.rejectText}>{ocupado ? 'Salvando...' : 'Recusar'}</Text></TouchableOpacity><TouchableOpacity style={[styles.approve, (ocupado||semVaga) && styles.disabled]} onPress={() => decidir(item, 'aprovada')} disabled={!!processandoId||semVaga}><Ionicons name="checkmark" size={18} color={corSobreFundo(colors.porter)} /><Text style={styles.approveText}>{ocupado ? 'Salvando...' : 'Aprovar'}</Text></TouchableOpacity></View>
       </View>;
     }} />}
   </SafeAreaView>;

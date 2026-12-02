@@ -1,3 +1,4 @@
+import {verificarVagaPortaria} from './portarias';
 import {reservarUnidade} from './unidades';
 import { normalizarEndereco } from '../utils/endereco';
 import {
@@ -75,6 +76,7 @@ export async function solicitarVinculoPorCodigo({
   }
 
   if(solicitanteTipo==='morador')await reservarUnidade(db,moradorId,condominio.id,bloco,apartamento);
+  else await verificarVagaPortaria(db,condominio.id,moradorId);
   const id = idSolicitacaoVinculo(moradorId, condominio.id);
   const ref = doc(db, 'solicitacoesCondominio', id);
   const atual = await buscarSolicitacaoExistenteDoMorador(moradorId, condominio.id);
@@ -151,6 +153,10 @@ export async function concluirVinculoAprovado({
   if (!perfilSnap.exists()) throw new Error('Perfil não encontrado.');
   const dados = perfilSnap.data();
   if(dados.tipo==='morador')await reservarUnidade(db,moradorId,solicitacao.condominioId,dados.bloco,dados.apartamento);
+  else {
+    const vaga=await getDoc(doc(db,'portariasCondominio',solicitacao.condominioId));
+    if(!vaga.exists()||vaga.data().segundoUid!==moradorId)throw new Error('Somente o criador do condomínio pode autorizar a segunda conta de portaria.');
+  }
   const batch = writeBatch(db);
   batch.update(usuarioRef, {
     condominioId: solicitacao.condominioId,

@@ -182,13 +182,13 @@ function AreaAutenticada() {
 }
 
 function RootNavigator() {
-  const { user, perfil, loading } = useAuth();
+  const { user, perfil, loading, portariaLiberada, portariaVerificando } = useAuth();
   const {movimentoReduzido}=useAccessibility();
   const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const themedStyles = useMemo(() => makeStyles(colors), [colors]);
 
-  if (loading) {
+  if (loading || (perfil?.tipo==='porteiro'&&portariaVerificando)) {
     return <View style={themedStyles.loading}><ActivityIndicator size="large" color={colors.accent} /><AppText style={themedStyles.loadingText}>Abrindo sua conta...</AppText></View>;
   }
 
@@ -220,6 +220,11 @@ function RootNavigator() {
       <Stack.Screen name="Register" component={Register} />
       <Stack.Screen name="Privacidade" component={Privacidade} />
       <Stack.Screen name="Acessibilidade" component={Acessibilidade} />
+    </Stack.Navigator> : perfil.tipo==='porteiro'&&!portariaLiberada ? <Stack.Navigator id="PortariaPendenteStack" screenOptions={noHeader}>
+      <Stack.Screen name="Perfil" component={Perfil} />
+      <Stack.Screen name="Privacidade" component={Privacidade} />
+      <Stack.Screen name="Acessibilidade" component={Acessibilidade} />
+      <Stack.Screen name="Ajuda" component={Ajuda} />
     </Stack.Navigator> : <Stack.Navigator id="AuthenticatedStack" screenOptions={noHeader}>
       <Stack.Screen name="Home" component={AreaAutenticada} />
       {perfil.tipo === 'porteiro' && <Stack.Screen name="OCR" component={OCR} options={stackSafe22} />}
