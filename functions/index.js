@@ -356,7 +356,6 @@ exports.excluirMinhaConta = onCall({ timeoutSeconds: 300, memory: '512MiB' }, as
 });
 
 
-// Confirmação privilegiada: o cliente não pode gravar a transição de status.
 async function portariaAutorizadaServidor(uid,perfil,tx){
   if(!perfil||perfil.tipo!=='porteiro'||!perfil.condominioId)return false;
   const condoRef=db.collection('condominios').doc(perfil.condominioId);
@@ -397,7 +396,6 @@ exports.confirmarRetiradaSegura = onCall(async request => {
 });
 
 
-// A chave fica no Secret Manager, nunca no bundle do aplicativo.
 exports.lerEtiquetaSegura = onCall({secrets:[OCR_SPACE_API_KEY],timeoutSeconds:45,maxInstances:5}, async request=>{
   const uid=request.auth?.uid;
   if(!uid || request.auth.token.email_verified!==true) throw new HttpsError('unauthenticated','Confirme o e-mail.');

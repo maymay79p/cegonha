@@ -212,8 +212,6 @@ service cloud.firestore {
     }
 
     match /condominios/{condominioId} {
-      // Este documento funciona como convite por código e por isso pode ser
-      // consultado sem sessão. Ele não pode conter endereço ou outros detalhes privados.
       allow get: if true;
       allow list: if false;
       allow create: if logado()
@@ -236,8 +234,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Uma única vaga adicional, reservada atomicamente pelo criador.
-    // A conta que recebe a vaga não pode autorizar outra nem trocar seu titular.
     match /portariasCondominio/{condominioId} {
       function solicitacaoDaVaga(uid) {
         let id = uid + '_' + condominioId;
@@ -275,8 +271,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Consulta pontual de disponibilidade: sem listagem e sem acesso à
-    // identidade de um ocupante por quem não pertence ao condomínio.
     match /unidadesProntas/{condominioId} {
       allow get: if true;
       allow list, delete: if false;
@@ -405,7 +399,6 @@ service cloud.firestore {
       allow delete: if exclusaoMorador(uid);
     }
 
-    // Endereço completo somente para o titular e a portaria do mesmo condomínio.
     match /enderecosEntrega/{uid} {
       allow get: if (logado() && request.auth.uid == uid) || (porteiro() && mesmoCondominio(resource.data.condominioId));
       allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
@@ -435,7 +428,6 @@ service cloud.firestore {
       allow delete: if exclusaoMorador(uid);
     }
 
-    // Marcador mínimo e permanente. Não contém nome, e-mail, endereço ou CPF.
     match /contasExcluidas/{uid} {
       allow get: if (request.auth != null && request.auth.uid == uid)
         || (porteiro() && mesmoCondominio(resource.data.condominioId));
@@ -453,7 +445,6 @@ service cloud.firestore {
     }
 
     match /diretorioUsuarios/{uid} {
-      // O titular pode verificar se seu registro existe, inclusive antes do vínculo.
       allow get: if logado() && (request.auth.uid == uid || mesmoCondominio(resource.data.get('condominioId', '')));
       allow list: if logado() && mesmoCondominio(resource.data.get('condominioId', ''));
       allow create, update: if diretorioValido(uid);
@@ -558,7 +549,6 @@ service cloud.firestore {
       allow delete: if morador() && resource.data.moradorId == request.auth.uid;
     }
 
-    // Código de novas encomendas: leitura exclusiva do destinatário, sem permissão de alteração.
     match /codigosRetirada/{id} {
       allow get: if morador() && resource.data.moradorId == request.auth.uid && mesmoCondominio(resource.data.condominioId);
       allow list, update, delete: if false;
@@ -881,7 +871,6 @@ service cloud.firestore {
         && (resource.data.autorId == request.auth.uid || porteiro());
     }
 
-    // Registros antigos com identificação não são acessíveis à portaria.
     match /muralDenuncias/{id} {
       allow read: if logado() && resource.data.denuncianteId == request.auth.uid;
       allow write: if false;

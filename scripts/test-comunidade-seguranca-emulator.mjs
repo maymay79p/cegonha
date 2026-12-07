@@ -42,7 +42,6 @@ try {
   const portariaUid = portariaCred.user.uid;
   const moradorUid = (await entrar(MORADOR_EMAIL)).user.uid;
 
-  // 1) Um identificador reservado por uma conta não pode ser tomado por outra.
   await entrar(PORTARIA_EMAIL);
   const identificadorRef = doc(db, 'identificadoresUsuarios', 'cpf_hash_teste_automatizado');
   await setDoc(identificadorRef, {
@@ -64,7 +63,6 @@ try {
     'Outra conta não deve conseguir reutilizar um CPF/telefone já reservado.',
   );
 
-  // 2) O estado público de banimento é visível aos moradores, sem dados internos da moderação.
   await entrar(PORTARIA_EMAIL);
   const banPublicoRef = doc(db, 'muralBanimentosPublicos', `${CONDOMINIO_ID}_${moradorUid}`);
   await setDoc(banPublicoRef, {
@@ -93,7 +91,6 @@ try {
     atualizadoEm: serverTimestamp(),
   }, { merge: true });
 
-  // 3) Responder uma publicação cria uma nova mensagem ligada à original e avisa somente o destinatário.
   const originalRef = doc(collection(db, 'mural'));
   await setDoc(originalRef, {
     condominioId: CONDOMINIO_ID,

@@ -34,7 +34,6 @@ export const darkColors: typeof lightColors = {
 
 export type ThemeColors = typeof lightColors;
 
-// Mantido para compatibilidade com telas ainda não migradas para o contexto de tema.
 export const colors = lightColors;
 
 export const fonts = {

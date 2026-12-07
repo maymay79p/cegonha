@@ -79,7 +79,6 @@ export default function SolicitacoesCondominio({ navigation }: any) {
         criadoEm: serverTimestamp(),
       });
       await batch.commit();
-      // A lista é em tempo real; o item some assim que deixa de estar pendente.
     } catch (e:any) {
       const codigo = String(e?.code || '');
       Alert.alert('Solicitação', codigo.includes('permission-denied') ? 'Não foi possível atualizar o pedido de entrada. Tente novamente.' : e?.message || 'Não foi possível atualizar a solicitação.');

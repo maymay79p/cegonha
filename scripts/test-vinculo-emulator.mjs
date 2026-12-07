@@ -87,7 +87,6 @@ async function confirmarEmailNoEmulador(user) {
 }
 
 try {
-  // 1) Portaria cria o condomínio e seu próprio perfil.
   const portariaCred = await createUserWithEmailAndPassword(auth, PORTARIA_EMAIL, SENHA);
   const portariaUid = portariaCred.user.uid;
   await assert.rejects(
@@ -127,7 +126,6 @@ try {
     atualizadoEm: serverTimestamp(),
   });
 
-  // 2) Uma conta nova de morador nasce sem condomínio.
   await signOut(auth);
   const moradorCred = await createUserWithEmailAndPassword(auth, MORADOR_EMAIL, SENHA);
   const moradorUid = moradorCred.user.uid;
@@ -168,7 +166,6 @@ try {
   const antes = await getDocs(consultaPropria);
   assert.equal(antes.empty, true, 'Conta nova deve consultar suas próprias solicitações sem permission-denied.');
 
-  // 3) Morador pede vínculo e avisa a Portaria no mesmo batch.
   const avisoPortariaRef = doc(collection(db, 'notificacoes'));
   const pedido = writeBatch(db);
   pedido.set(solicitacaoRef, {
@@ -199,7 +196,6 @@ try {
 
   assert.equal((await getDocs(consultaPropria)).size, 1, 'Solicitação do morador deve ficar gravada.');
 
-  // 4) Portaria aprova e o Morador recebe a decisão.
   await entrar(PORTARIA_EMAIL);
   const consultaPortaria = query(collection(db, 'solicitacoesCondominio'), where('condominioId', '==', CONDOMINIO_ID));
   assert.equal((await getDocs(consultaPortaria)).size, 1, 'Portaria deve enxergar a solicitação do próprio condomínio.');
@@ -235,7 +231,6 @@ try {
   });
   await aprovacao.commit();
 
-  // 5) Morador conclui o vínculo.
   await entrar(MORADOR_EMAIL);
   assert.equal((await getDoc(solicitacaoRef)).data()?.status, 'aprovada');
   const conclusao = writeBatch(db);
@@ -272,7 +267,6 @@ try {
   assert.equal((await getDoc(enderecoRef)).data()?.cep,'96400000');
   await assert.rejects(updateDoc(enderecoRef,{cep:'00000000'}),e=>String(e?.code||'').includes('permission-denied'),'Endereço do índice deve corresponder ao perfil.');
   await assert.rejects(getDocs(query(collection(db,'enderecosEntrega'),where('condominioId','==',CONDOMINIO_ID))),e=>String(e?.code||'').includes('permission-denied'),'Morador não pode listar endereços.');
-  // 6) Diretório mínimo: moradores veem dados operacionais, mas não os perfis privados alheios.
   const consultaPessoas = query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', CONDOMINIO_ID));
   const pessoasComoMorador = await getDocs(consultaPessoas);
   assert.equal(pessoasComoMorador.size, 2);
@@ -300,7 +294,6 @@ try {
     'Morador vinculado não pode listar solicitações de entrada do condomínio.',
   );
 
-  // 7) Fluxo principal: OCR confirmado -> chegada -> aviso -> código -> retirada.
   await entrar(PORTARIA_EMAIL);
   await assert.rejects(getDoc(doc(db, 'usuarios', moradorUid)), e=>String(e?.code||'').includes('permission-denied'), 'Portaria não pode consultar CPF e perfil privado de outro usuário.');
 
@@ -387,8 +380,6 @@ try {
     'Encomendas são registros de auditoria e não podem ser apagadas pelo cliente.',
   );
 
-  // O teste não chama OCR.Space externo; valida a persistência que ocorre depois
-  // de a Portaria confirmar o resultado reconhecido no app.
   const ocrTesteRef = doc(collection(db, 'ocrTestes'));
   await setDoc(ocrTesteRef, {
     condominioId: CONDOMINIO_ID,
@@ -415,7 +406,6 @@ try {
   const avisosMorador = await getDocs(query(collection(db, 'notificacoes'), where('moradorId', '==', moradorUid)));
   assert.equal(avisosMorador.docs.some(d => d.data().tipo === 'chegada' && d.data().encomendaId === encomendaRef.id), true, 'Chegada deve gerar aviso para o Morador.');
 
-  // Morador informa que retirou: a Portaria recebe uma solicitação vinculada à encomenda.
   const interacaoRetiradaRef = doc(db, 'encomendas', encomendaRef.id, 'interacoes', 'retirada');
   const avisoRetiradaPortariaRef = doc(collection(db, 'notificacoes'));
   const pedidoRetirada = writeBatch(db);
@@ -466,7 +456,6 @@ try {
   const avisosDepoisRetirada = await getDocs(query(collection(db, 'notificacoes'), where('moradorId', '==', moradorUid)));
   assert.equal(avisosDepoisRetirada.docs.some(d => d.data().tipo === 'retirada' && d.data().encomendaId === encomendaRef.id), true, 'Retirada deve gerar aviso para o Morador.');
 
-  // 8) Mural: banimento bloqueia publicação, desbanimento restaura e denúncia é registrada.
   await entrar(PORTARIA_EMAIL);
   const banimentoRef = doc(db, 'muralBanidos', `${CONDOMINIO_ID}_${moradorUid}`);
   await setDoc(banimentoRef, {
@@ -542,7 +531,6 @@ try {
   assert.equal('denuncianteId' in denuncia,false);
   assert.equal('denuncianteNome' in denuncia,false);
 
-  // 9) Isolamento: uma Portaria de outro condomínio não acessa dados do primeiro.
   await signOut(auth);
   const outraPortariaCred = await createUserWithEmailAndPassword(auth, OUTRA_PORTARIA_EMAIL, SENHA);
   const outraPortariaUid = outraPortariaCred.user.uid;
@@ -583,13 +571,11 @@ try {
   await entrar(PORTARIA_EMAIL);
   assert.equal((await getDoc(doc(db,'diretorioUsuarios',moradorUid))).data()?.nome,'Morador Atualizado');
   assert.equal((await getDoc(encomendaRef)).data()?.moradorNome,'Morador Teste','Histórico original permanece preservado.');
-  // Restaura a fixture compartilhada para os testes seguintes de comunidade.
   await entrar(MORADOR_EMAIL);
   const restaurar=writeBatch(db);
   restaurar.update(doc(db,'usuarios',moradorUid),{nome:'Morador Teste'});
   restaurar.update(doc(db,'diretorioUsuarios',moradorUid),{nome:'Morador Teste',atualizadoEm:serverTimestamp()});
   await restaurar.commit();
-  // Contas antigas e login federado: token sintético APENAS no emulador.
   const entrarGoogle=async(sub,email)=>{
     await signOut(auth);
     return signInWithCredential(auth,GoogleAuthProvider.credential(JSON.stringify({sub,email,email_verified:true})));
@@ -599,7 +585,6 @@ try {
   const googleUid=google.user.uid;
   assert.equal(google.user.emailVerified,true);
   assert.equal(google.user.providerData.some(p=>p.providerId==='google.com'),true);
-  // Novo perfil Google sem vínculo não é público para o condomínio.
   await setDoc(doc(db,'usuarios',googleUid),{nome:'  Morador Google  ',email:googleEmail,tipo:'morador',condominioId:'',bloco:null,apartamento:null});
   await repararMeuDiretorio(db,googleUid);
   assert.equal((await getDoc(doc(db,'diretorioUsuarios',googleUid))).data()?.bloco,'');
@@ -628,8 +613,6 @@ try {
   assert.equal((await getDocs(consultaPessoas)).size,3,'Portaria vê todos os mesmos usuários vinculados.');
   await assert.rejects(getDoc(doc(db,'usuarios',googleUid)),e=>String(e?.code||'').includes('permission-denied'));
   await assert.rejects(repararMeuDiretorio(db,googleUid),e=>String(e?.code||'').includes('permission-denied'),'Portaria não pode reconstruir perfil privado alheio.');
-  // Segunda portaria com login Google, em outro condomínio, também tem seu
-  // próprio diretório; sua conta não aparece na lista do primeiro condomínio.
   const googlePortaria=await entrarGoogle('google-portaria-teste','google-portaria@cegonha.test');
   const gp=googlePortaria.user.uid;
   const condoGoogle='GGG1234';
@@ -640,7 +623,6 @@ try {
   await assert.rejects(getDocs(consultaPessoas),e=>String(e?.code||'').includes('permission-denied'));
   await entrar(MORADOR_EMAIL);
   assert.equal((await getDocs(consultaPessoas)).size,3);
-  // Exclusão real no Auth Emulator com uma entrega pendente.
   const negar=e=>String(e?.code||'').includes('permission-denied');
   await entrar(PORTARIA_EMAIL);
   const entregaExcluida=doc(collection(db,'encomendas'));
@@ -683,7 +665,6 @@ try {
   await entrar(MORADOR_EMAIL);
   assert.equal((await getDocs(consultaPessoas)).size,2);
   await assert.rejects(getDoc(doc(db,'contasExcluidas',googleUid)),negar);
-  // Sem condomínio: exclusão também funciona.
   await signOut(auth);
   const semCondo=await createUserWithEmailAndPassword(auth,'sem-condominio-excluir@cegonha.test',SENHA);
   await confirmarEmailNoEmulador(semCondo.user);
@@ -693,7 +674,6 @@ try {
   assert.equal((await getDoc(doc(db,'contasExcluidas',semUid))).data()?.condominioId,'');
   await deleteUser(auth.currentUser);
   await entrar(MORADOR_EMAIL);
-  // Sincronização de contas legadas e validação antes de criar outra conta.
   await entrar(PORTARIA_EMAIL);
   await sincronizarUnidadesPortaria(db,CONDOMINIO_ID);
   const unidadeLegada=doc(db,'unidadesOcupadas',chaveUnidade(CONDOMINIO_ID,'A','101'));
@@ -737,7 +717,6 @@ try {
   await signOut(auth);
   await verificarUnidade(db,OUTRO_CONDOMINIO_ID,'A','101');
   await entrar(MORADOR_EMAIL);
-  // Portaria: uma única vaga adicional, exclusivamente aprovada pelo criador.
   const vaga=doc(db,'portariasCondominio',CONDOMINIO_ID);
   const segundoEmail='segunda-portaria@cegonha.test',terceiroEmail='terceira-portaria@cegonha.test';
   const decisao=(status,uid,nome)=>({status,decididoPorId:uid,decididoPorNome:nome,decididoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});

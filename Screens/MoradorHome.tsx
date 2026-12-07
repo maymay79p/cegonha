@@ -17,7 +17,6 @@ export default function MoradorHome({ navigation }: any) {
   const [esperadas, setEsperadas] = useState<any[]>([]);
   const [agora, setAgora] = useState(Date.now);
 
-  // Atualiza a contagem mesmo sem uma nova gravação no Firestore.
   useEffect(() => {
     const atualizar = () => setAgora(Date.now());
     const timer = setInterval(atualizar, 1000);

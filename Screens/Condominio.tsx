@@ -28,8 +28,6 @@ export default function Condominio({ navigation }: any) {
       const valor:any = snap.exists() ? { id:snap.id, ...snap.data() } : null;
       setDados(valor);
 
-      // Migração segura de versões antigas: o endereço já salvo no documento
-      // público é movido para a área privada e removido do documento de convite.
       const enderecoLegado = String(valor?.endereco || '').trim();
       if (perfil.tipo === 'porteiro' && enderecoLegado) {
         setDoc(detalhesRef, { endereco:enderecoLegado, atualizadoEm:serverTimestamp() }, { merge:true })

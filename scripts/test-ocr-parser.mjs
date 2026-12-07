@@ -181,8 +181,6 @@ const scoreErrado = calcularCompatibilidadeOCR(dadosParciais, {
 assert.ok(scoreCorreto > scoreErrado, 'Compatibilidade deve favorecer o morador com nome/endereço compatíveis.');
 assert.ok(scoreCorreto >= 0.7, `Compatibilidade esperada >= 0.7, recebida ${scoreCorreto}`);
 
-// Simula a edição manual depois de uma leitura imperfeita. O ranking recalculado
-// deve considerar os valores corrigidos, sem depender do texto bruto antigo.
 const dadosCorrigidos = {
   nome: 'Ana Clara Ribeiro',
   cpf: null,
@@ -221,8 +219,6 @@ const etiqueta={nome:null,bloco:null,apartamento:null,cep:'96400-000',rua:'Rua d
 assert.ok(calcularCompatibilidadeOCR(etiqueta,enderecoA)>calcularCompatibilidadeOCR(etiqueta,{cep:'12345678',rua:'Rua Azul',numero:'20',bairro:'Outro',cidade:'Pelotas',estado:'RS'}));
 assert.ok(calcularCompatibilidadeOCR({nome:null,bloco:null,apartamento:null,cep:'96400-000'},enderecoA)>0);
 
-// Modelos inspirados nas quatro etiquetas fornecidas, com dados inventados.
-// Não reproduzir informações pessoais das imagens originais.
 const vazio={nome:null,cpf:null,cep:null,rua:null,numero:null,bairro:null,cidade:null,estado:null,bloco:null,apartamento:null};
 caso('etiqueta de transportadora com destinatário repetido no rodapé fiscal', 
   'Nádia Ferreira Costa\n(NO20261126164242)\nEndereço: Rua das Acácias, 470\nBelenzinho\nCEP: 03123-010\nCidade de destino : São Paulo, São Paulo\nComplemento : Ap 19 Referência: Rua sem saída\nR\n1 - Saída\nNúmero 987654 Série 8\nChave de acesso\n35261035375314000153550060000000000000000000\nProtocolo de Autorização de uso\n1352644964173 22/10/2026 11:26:08\nRemetente: Loja Exemplo\nCNPJ: 00000000000000\nINSCRIÇÃO ESTADUAL\nDESTINATÁRIO: Nádia Ferreira Costa\nUF: SP', 

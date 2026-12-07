@@ -40,8 +40,6 @@ export default function PessoasCondominio({ navigation }: any) {
     setPessoas([]);
     setErroLista(false);
     setCacheLista(false);
-    // O diretório contém somente os dados mínimos necessários para identificação
-    // dentro do condomínio. CPF, telefone e e-mail permanecem no perfil privado.
     const q = query(collection(db, 'diretorioUsuarios'), where('condominioId', '==', perfil.condominioId));
     let ativo=true;
     const parar=onSnapshot(q,{includeMetadataChanges:true}, snap => {

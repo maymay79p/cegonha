@@ -46,16 +46,11 @@ export function correspondeBusca(textoIndexado: string, termo: unknown) {
 
   if (tokens.length === 1) {
     const token = tokens[0];
-    // Números isolados são exatos: pesquisar 203 não deve retornar 1203.
     if (/^\d+$/.test(token)) return palavras.has(token);
-    // Para nomes e códigos simples, ainda aceitamos prefixos/trechos.
     return indexado.includes(token);
   }
 
   return tokens.every(token => {
-    // Abreviações, letras isoladas e números precisam coincidir com uma palavra
-    // inteira. Assim, "bloco A" não casa com uma letra dentro do nome e
-    // "ap 203" não encontra por engano o apartamento 1203.
     if (token.length <= 2 || /^\d+$/.test(token)) return palavras.has(token);
     return indexado.includes(token);
   });

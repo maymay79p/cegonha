@@ -23,8 +23,6 @@ export async function verificarUnidade(db:Firestore,condominioId:string,bloco:un
     if(snap.exists()&&snap.data().uid!==uid)throw new Error(UNIDADE_OCUPADA);
   }catch(e:any){if(negado(e))throw new Error(UNIDADE_OCUPADA);throw e;}
 }
-// Todas as leituras ocorrem antes das gravações da transação. O documento de
-// ocupação é determinístico; duas contas concorrentes não podem ocupá-lo.
 export async function prepararMudancaUnidade(db:Firestore,tx:Transaction,uid:string,anterior:Dados,novo:Dados){
   const antiga=chavePerfil(anterior),nova=chavePerfil(novo);
   let liberar=false;
@@ -55,8 +53,6 @@ export async function reservarUnidade(db:Firestore,uid:string,condominioId:strin
     aplicar();tx.update(ref,{unidadeCondominioId:condominioId});
   });
 }
-// Migração automática das contas existentes, usando o diretório permitido à
-// portaria. Não sobrescreve reservas, não lê CPF, e não apaga moradores.
 export async function sincronizarUnidadesPortaria(db:Firestore,condominioId:string){
   const pronta=doc(db,'unidadesProntas',condominioId);
   if((await getDocFromServer(pronta)).exists())return;

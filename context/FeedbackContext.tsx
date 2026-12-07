@@ -97,9 +97,6 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToast(atual => atual?.id === id ? null : atual), duration);
   }, [announce, vibrate, enhancedVisualFeedback]);
 
-  // Mantém compatibilidade com telas mais antigas que ainda chamam Alert.alert.
-  // Confirmações e erros abrem o modal personalizado; mensagens simples e sem
-  // ação viram avisos discretos, reduzindo a quantidade de pop-ups bloqueantes.
   useEffect(() => {
     const objeto = RNAlert as any;
     const original = objeto.alert;

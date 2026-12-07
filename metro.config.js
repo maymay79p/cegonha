@@ -3,9 +3,6 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-// O OCR agora usa OCR.Space por HTTP e funciona no Expo Go, sem módulo nativo.
-// Somente recursos realmente nativos continuam substituídos por stubs no modo
-// Expo Go: push remoto e Google Sign-In nativo.
 const modoExpoGo = process.env.CEGONHA_EXPO_GO === '1';
 
 const aliasesExpoGo = {
