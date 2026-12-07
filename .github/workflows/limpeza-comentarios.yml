@@ -1,0 +1,48 @@
+name: Limpeza segura de comentários
+on:
+  push:
+    branches: [limpeza-comentarios-tcc]
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - run: npm ci --no-audit --no-fund
+      - name: Remover somente comentários e verificar sintaxe e AST
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const cp=require('node:child_process');
+          const parser=require('@babel/parser');
+          const paths=cp.execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(p=>/\.(tsx?|[cm]?js|rules)$/.test(p));
+          const preserve=c=>/^\s*\/|@(?:ts-|jsx|license|preserve|flow|noflow|babel|vite|__PURE__)|(?:eslint|prettier|istanbul|c8|webpack|metro|sourceMappingURL|sourceURL|copyright|license|SPDX|#__PURE__|#\s*region|#\s*endregion)/i.test(c.value);
+          const parse=(src,p)=>parser.parse(src,{sourceType:'unambiguous',plugins:[...(/\.tsx?$/.test(p)?['typescript']:[]),...(/\.tsx$|\.jsx$/.test(p)?['jsx']:[])],attachComment:false});
+          function normalize(x){if(Array.isArray(x))return x.filter(v=>v?.type!=='JSXExpressionContainer'||v.expression?.type!=='JSXEmptyExpression').map(normalize);if(x&&typeof x==='object'){const o={};for(const [k,v] of Object.entries(x))if(!['start','end','loc','comments','leadingComments','trailingComments','innerComments','extra','tokens','errors'].includes(k))o[k]=normalize(v);return o;}return x;}
+          function rangesFor(ast,comments){const ranges=comments.map(c=>[c.start,c.end,false]);function walk(x){if(!x||typeof x!=='object')return;if(x.type==='JSXExpressionContainer'&&x.expression?.type==='JSXEmptyExpression'){const cs=ast.comments.filter(c=>c.start>=x.start&&c.end<=x.end);if(cs.length&&cs.every(c=>!preserve(c))){for(let i=ranges.length-1;i>=0;i--)if(ranges[i][0]>=x.start&&ranges[i][1]<=x.end)ranges.splice(i,1);ranges.push([x.start,x.end,true]);}}for(const [k,v] of Object.entries(x))if(!['loc','comments','extra'].includes(k))walk(v);}walk(ast);return ranges;}
+          function remove(src,ranges){for(const [a,b,jsx] of ranges.sort((a,b)=>b[0]-a[0])){const start=src.lastIndexOf('\n',a-1)+1;const next=src.indexOf('\n',b);const end=next<0?src.length:next;const whole=/^[ \t]*$/.test(src.slice(start,a))&&/^[ \t\r]*$/.test(src.slice(b,end));if(whole&&!jsx){src=src.slice(0,start)+src.slice(next<0?end:end+1);}else{const old=src.slice(a,b);src=src.slice(0,a)+(jsx?'':old.replace(/[^\r\n]/g,' '))+src.slice(b);}}return src;}
+          let total=0,files=0;
+          for(const p of paths){const src=fs.readFileSync(p,'utf8');let out=src,n=0;if(p.endsWith('.rules')){const rulesLex=/(?:'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g;const all=[...src.matchAll(rulesLex)].filter(m=>m[0].startsWith('//')||m[0].startsWith('/*'));const cs=all.filter(m=>!preserve({value:m[0].slice(2)}));n=cs.length;out=remove(src,cs.map(m=>[m.index,m.index+m[0].length,false]));const tokens=s=>s.replace(rulesLex,m=>m.startsWith('//')||m.startsWith('/*')?'':m).replace(/\s+/g,'');if(tokens(src)!==tokens(out))throw Error('Regras modificadas: '+p);}else{const ast=parse(src,p);const cs=ast.comments.filter(c=>!preserve(c));n=cs.length;out=remove(src,rangesFor(ast,cs));const after=parse(out,p);if(JSON.stringify(normalize(ast))!==JSON.stringify(normalize(after)))throw Error('AST modificada: '+p);if(after.comments.some(c=>!preserve(c)))throw Error('Comentário restante: '+p);for(const c of ast.comments.filter(preserve))console.log('Preservado: '+p+': '+c.value.slice(0,100));}if(out!==src){fs.writeFileSync(p,out);files++;total+=n;console.log(p+': '+n+' comentários');}}
+          console.log('TOTAL: '+total+' comentários em '+files+' arquivos; '+paths.length+' arquivos verificados.');
+          NODE
+      - name: Testar
+        run: |
+          npm run check:google-auth
+          npm run typecheck
+          npm run test:ocr
+          npm run test:busca
+          npm run test:relatorios
+          npm run test:acessibilidade
+          npm run check:expo-go
+      - name: Registrar limpeza validada
+        run: |
+          git diff --stat
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.rules'
+          if ! git diff --cached --quiet; then git commit -m "Remover comentários explicativos do código"; git push; fi
