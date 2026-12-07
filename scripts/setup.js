@@ -11,8 +11,8 @@ function executar(comando, args) {
 }
 
 const [major, minor] = process.versions.node.split('.').map(Number);
-if (!Number.isFinite(major) || major < 22 || (major === 22 && minor < 13)) {
-  console.error('\n[Cegonha] O Expo SDK 57 precisa de Node.js 22.13 ou mais recente.');
+if (!Number.isFinite(major) || major < 22 || (major === 22 && minor < 22)) {
+  console.error('\n[Cegonha] O Cegonha SDK 58 foi validado com Node.js 22.22 ou mais recente.');
   console.error(`[Cegonha] Versão atual: ${process.version}\n`);
   process.exit(1);
 }

@@ -16,7 +16,11 @@ React Native, Expo, TypeScript, Firebase Authentication, Cloud Firestore e OCR.S
 
 ## Executar
 
-Com Node.js 22 e as dependências do projeto:
+Versão final do TCC: **Expo SDK 58 (Expo 58.1.1), React Native 0.88.1 e React 19.3.0**. Use Expo Go SDK 58 e Node.js 22.22.0 (ou versão posterior compatível).
+
+As dependências diretas têm versões exatas; `package-lock.json` fixa as transitivas. Use `npm ci`, não `npm update`, `npm audit fix` ou `expo install --fix`. Qualquer alteração de versões exige autorização explícita e nova validação.
+
+Para executar:
 
 ```bash
 npm ci

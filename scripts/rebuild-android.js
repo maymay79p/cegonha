@@ -15,8 +15,8 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 console.log('\n=== Cegonha · rebuild Android opcional ===');
-console.log('[1/3] Instalando dependências atuais...');
-executar(npm, ['install', '--no-audit', '--no-fund']);
+console.log('[1/3] Instalando dependências fixadas no lockfile...');
+executar(npm, ['ci', '--no-audit', '--no-fund']);
 
 console.log('\n[2/3] Validando TypeScript...');
 executar(npm, ['run', 'typecheck']);

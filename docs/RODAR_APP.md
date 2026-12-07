@@ -1,5 +1,7 @@
 # Rodar o Cegonha (Firebase Spark)
 
+Versão congelada para o TCC: Expo SDK 58 (58.1.1), React Native 0.88.1, React 19.3.0. Use Expo Go SDK 58 e Node.js 22.22.0 ou posterior compatível. Não execute comandos de atualização de dependências; use `npm ci` com o lockfile versionado.
+
 1. Atualize o repositório e execute `npm ci`.
 2. Faça login com `npx firebase-tools@latest login`.
 3. Publique as regras com `npm run firebase:deploy` (projeto cegonha-43403).
