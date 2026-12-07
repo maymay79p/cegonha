@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AppText as Text } from '../components/AppText';
 import { radius, shadow, ThemeColors } from '../theme';
+import { contarEncomendasAtrasadas } from '../utils/relatorios';
 
 export default function MoradorHome({ navigation }: any) {
   const { user, perfil } = useAuth();
@@ -14,6 +15,17 @@ export default function MoradorHome({ navigation }: any) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [pendentes, setPendentes] = useState<any[]>([]);
   const [esperadas, setEsperadas] = useState<any[]>([]);
+  const [agora, setAgora] = useState(Date.now);
+
+  // Atualiza a contagem mesmo sem uma nova gravação no Firestore.
+  useEffect(() => {
+    const atualizar = () => setAgora(Date.now());
+    const timer = setInterval(atualizar, 1000);
+    const listener = AppState.addEventListener('change', estado => {
+      if (estado === 'active') atualizar();
+    });
+    return () => { clearInterval(timer); listener.remove(); };
+  }, []);
 
   useEffect(() => {
     setPendentes([]);setEsperadas([]);
@@ -41,8 +53,8 @@ export default function MoradorHome({ navigation }: any) {
     return () => { unsubEncomendas(); unsubPrevisoes(); };
   }, [user?.uid,perfil?.condominioId]);
 
-  const atrasadas = esperadas.filter(item => item.atrasada).length;
   const temCondominio = !!perfil?.condominioId;
+  const atrasadas = temCondominio ? contarEncomendasAtrasadas(pendentes, agora) : 0;
 
   return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
     <Text style={styles.eyebrow}>CEGONHA</Text>
@@ -71,7 +83,7 @@ export default function MoradorHome({ navigation }: any) {
     <View style={styles.statsRow}>
       <View style={styles.stat}><Text style={styles.number}>{pendentes.length}</Text><Text style={styles.statLabel}>Na portaria</Text></View>
       <View style={styles.stat}><Text style={styles.number}>{esperadas.length}</Text><Text style={styles.statLabel}>Esperadas</Text></View>
-      <View style={styles.stat}><Text style={styles.number}>{atrasadas}</Text><Text style={styles.statLabel}>Atrasadas</Text></View>
+      <View style={styles.stat}><Text style={[styles.number, atrasadas > 0 && {color:colors.warning}]}>{atrasadas}</Text><Text style={styles.statLabel}>Atrasadas</Text></View>
     </View>
 
     <View style={styles.actionsRow}>

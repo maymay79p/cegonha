@@ -29,3 +29,12 @@ export function rankingPendencias(encomendas:EncomendaResumo[],limite=5){
   }
   return [...mapa.values()].sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome,'pt-BR')).slice(0,limite);
 }
+
+// Atraso do morador: encomenda recebida há mais de 72 horas e ainda pendente.
+export function contarEncomendasAtrasadas(encomendas:EncomendaResumo[],agora=Date.now()):number {
+  return encomendas.filter(e=>{
+    if(e.status!=='pendente')return false;
+    const chegada=timestampMs(e.recebidaEm);
+    return chegada!==null&&agora-chegada>3*24*60*60*1000;
+  }).length;
+}
