@@ -10,7 +10,7 @@ import { radius, ThemeColors } from '../theme';
 
 const ITENS=[
   ['Como registrar uma encomenda?','A portaria pode fotografar a etiqueta ou preencher os dados manualmente. Após conferir o morador e registrar a chegada, ele recebe um aviso no Cegonha.'],
-  ['Como funciona a leitura da etiqueta?','A foto é analisada por um serviço de leitura de imagens (OCR.Space) para identificar os dados da entrega. O Cegonha não guarda a foto nem o texto completo. A portaria confere os dados antes de registrar a encomenda.'],
+  ['Como funciona a leitura da etiqueta?','A foto é analisada por um serviço de leitura de imagens para identificar os dados da entrega. O Cegonha não guarda a foto nem o texto completo. A portaria confere os dados antes de registrar a encomenda.'],
   ['Como entrar no condomínio?','No perfil, informe o código do condomínio e solicite a entrada. Após a aprovação da portaria, volte ao perfil para concluir a entrada.'],
   ['Como retirar uma encomenda?','Cada nova encomenda tem um código de seis números. Mostre esse código à portaria para que a retirada seja confirmada.'],
   ['E se houver um erro?','Se uma encomenda não for sua ou se uma retirada estiver incorreta, informe o problema nos detalhes da entrega. A portaria receberá um aviso.'],
