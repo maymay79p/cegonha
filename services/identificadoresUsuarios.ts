@@ -225,8 +225,6 @@ export async function sincronizarDiretorioUsuario(params: DadosUsuario & { id?: 
   const uid = String(params.id || params.uid || '').trim();
   if (!uid) return;
   const dados=await repararMeuDiretorio(db,uid);
-  // Endereço é outro índice: uma conta antiga sem endereço válido não deve
-  // impedir a pessoa de aparecer na lista. O perfil continua sendo privado.
   if(dados?.tipo==='morador'){
     await setDoc(doc(db,'enderecosEntrega',uid),{uid,condominioId:dados.condominioId??'',...normalizarEndereco(dados),atualizadoEm:serverTimestamp()}).catch(()=>{});
   }

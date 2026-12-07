@@ -108,7 +108,6 @@ export async function desregistrarDispositivoPush() {
     const documentoId = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, installationId);
     await deleteDoc(doc(db, 'pushDispositivos', documentoId));
   } catch {
-    // O logout não deve ser bloqueado se a limpeza do token falhar.
   }
 }
 

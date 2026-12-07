@@ -35,11 +35,6 @@ export function idSolicitacaoVinculo(moradorId: string, condominioId: string) {
 }
 
 async function buscarSolicitacaoExistenteDoMorador(moradorId: string, condominioId: string) {
-  // Importante: não fazemos getDoc() direto no ID determinístico antes de a
-  // solicitação existir. Pelas regras do Firestore, um documento inexistente
-  // não possui resource.data para comprovar que pertence ao morador e o get é
-  // corretamente negado. Uma query restrita ao próprio morador, por outro lado,
-  // pode retornar uma lista vazia com segurança e funciona também na 1ª tentativa.
   const snap = await getDocs(query(
     collection(db, 'solicitacoesCondominio'),
     where('moradorId', '==', moradorId),

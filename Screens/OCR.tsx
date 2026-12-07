@@ -22,8 +22,6 @@ async function prepararImagemOCR(asset: ImagePicker.ImagePickerAsset) {
   const alturaOriginal = asset.height || larguraOriginal;
   const ladoMaior=Math.max(larguraOriginal,alturaOriginal);
   const largura=(max:number)=>Math.max(1,Math.round(larguraOriginal*Math.min(1,max/ladoMaior)));
-  // Primeiro preserva letras pequenas; reduz resolução/qualidade apenas
-  // quando necessário para respeitar o limite do serviço gratuito.
   const tentativas = [
     { width: largura(2200), compress: 0.86 },
     { width: largura(1800), compress: 0.76 },
@@ -177,9 +175,6 @@ export default function OCR({ navigation }: any) {
         bloco: bloco || null,
         apartamento: apartamento || null,
       };
-      // Ao editar manualmente, o ranking usa apenas os valores corrigidos e não
-      // reaproveita o texto bruto antigo, evitando que uma leitura errada volte a
-      // influenciar a sugestão de morador.
       const candidatos = await recalcularCandidatosOCR(dadosCorrigidos, perfil.condominioId);
       setResultado((atual: any) => ({
         ...atual,

@@ -14,7 +14,6 @@ export default function PessoaDetalhes({route,navigation}:any){
   const {perfil, diretorio }=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
-  // Somente dados do diretório do condomínio.
   const original=route.params?.pessoa||{};
   const pessoa={...original,...diretorio[original.id]};
   const [encomendas,setEncomendas]=useState<any[]>([]);

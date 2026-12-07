@@ -4,7 +4,6 @@ import {Ionicons} from '@expo/vector-icons';
 import {AppTextInput} from './AppText';
 import {useTheme} from '../context/ThemeContext';
 
-// Cada campo tem seu próprio estado e começa oculto.
 export function PasswordInput({style,accessibilityLabel,placeholder,editable,...props}:TextInputProps){
   const [visivel,setVisivel]=useState(false);
   const {colors}=useTheme();

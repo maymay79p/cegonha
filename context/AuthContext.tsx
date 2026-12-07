@@ -103,8 +103,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     perfilRef.current = dados;
     setPerfil(dados);
     setLoading(false);
-    // Versões antigas armazenavam CPF, telefone, e-mail e unidade em AsyncStorage.
-    // O perfil completo agora vive somente em memória e no Firestore protegido.
     apagarCacheSensivelLegado(dados.id).catch(() => {});
   }
 

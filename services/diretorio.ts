@@ -9,8 +9,6 @@ export type DadosDiretorioUsuario = {
   apartamento: string;
 };
 
-// O diretório deve reproduzir os campos do perfil exatamente. Normalizar ou
-// truncar apenas a cópia faz as regras recusarem cadastros antigos.
 export function dadosDiretorio(uid:string,dados:DadosUsuario):DadosDiretorioUsuario {
   return {uid,nome:dados.nome,tipo:dados.tipo,condominioId:dados.condominioId??'',
     bloco:dados.tipo==='morador'?(dados.bloco??''):'',
@@ -20,8 +18,6 @@ export function dadosDiretorio(uid:string,dados:DadosUsuario):DadosDiretorioUsua
 export async function repararMeuDiretorio(db:Firestore,uid:string){
   const usuarioRef=doc(db,'usuarios',uid);
   const diretorioRef=doc(db,'diretorioUsuarios',uid);
-  // Releitura transacional evita regravar um vínculo ou nome antigo se o perfil
-  // mudou desde o snapshot. Só grava se o índice realmente estiver diferente.
   return runTransaction(db,async tx=>{
     const perfil=await tx.get(usuarioRef);
     const atual=await tx.get(diretorioRef);

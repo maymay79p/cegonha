@@ -23,8 +23,6 @@ export function formatarCodigoCondominio(valor: string) {
 }
 
 export function gerarCodigoCondominioAleatorio() {
-  // O código funciona como segredo de convite. Como o alfabeto tem 32 símbolos,
-  // byte % 32 distribui os valores uniformemente sem viés de módulo.
   const bytes = new Uint8Array(7);
   Crypto.getRandomValues(bytes);
   return Array.from(bytes, byte => ALFABETO[byte % ALFABETO.length]).join('');

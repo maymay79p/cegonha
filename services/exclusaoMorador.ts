@@ -1,7 +1,6 @@
 import {prepararMudancaUnidade} from './unidades';
 import {collection,doc,getDocsFromServer,query,runTransaction,serverTimestamp,where,writeBatch,type Firestore,type DocumentReference} from 'firebase/firestore';
 
-// Remove somente dados do titular; preserva registros operacionais.
 export async function removerDadosMorador(db:Firestore,uid:string,refsIdentificadores:(perfil:Record<string,any>)=>Promise<DocumentReference[]>){
   const colecoes=[['previsoes','moradorId'],['solicitacoesCondominio','moradorId'],['notificacoes','moradorId'],['pushDispositivos','uid']] as const;
   const perfilRef=doc(db,'usuarios',uid);

@@ -52,8 +52,6 @@ export async function solicitarConfirmacaoRetirada(encomenda: any, perfil: any) 
       criadaEm: serverTimestamp(),
     });
 
-    // Este aviso pertence exclusivamente à Portaria. O morador fica vinculado
-    // pela interação acima, sem receber de volta o próprio aviso na central dele.
     transaction.set(notificacaoRef, {
       destinatarioTipo: 'porteiro',
       condominioId: textoSeguro(atual.condominioId),

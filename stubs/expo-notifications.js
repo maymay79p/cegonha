@@ -1,7 +1,6 @@
 export const AndroidImportance = { MAX: 5 };
 
 export function setNotificationHandler() {
-  // No Expo Go este módulo é propositalmente inativo.
 }
 
 export async function setNotificationChannelAsync() {

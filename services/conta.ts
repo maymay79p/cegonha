@@ -11,8 +11,6 @@ export function finalizarAutenticacaoExcluida(user:User):Promise<boolean>{
   const promise=(async()=>{
     let removida=false;
     try{if(auth.currentUser?.uid===user.uid){await deleteUser(user);removida=true;}}catch{
-      // Firebase pode exigir login recente. O marcador bloqueia o acesso mesmo
-      // nesse caso; se a pessoa autenticar novamente, AuthProvider tenta apagar.
     }finally{
       await AsyncStorage.multiRemove(['@cegonha/perfil:'+user.uid,'@cegonha/cadastro-pendente:'+user.uid,'@cegonha/google-role']).catch(()=>{});
       if(auth.currentUser?.uid===user.uid)await signOut(auth);
@@ -24,8 +22,6 @@ export function finalizarAutenticacaoExcluida(user:User):Promise<boolean>{
   return promise;
 }
 
-// Apenas morador: não requer aprovação nem backend pago. O marcador mínimo e
-// a remoção do perfil/índices são gravados juntos. Nunca modifica encomendas.
 export async function excluirMinhaConta():Promise<{authRemovida:boolean;solicitacao:boolean}>{
   const user=auth.currentUser;
   if(!user||!user.emailVerified)throw new Error('Entre com sua conta verificada.');
@@ -35,8 +31,6 @@ export async function excluirMinhaConta():Promise<{authRemovida:boolean;solicita
   if(!snap.exists())throw new Error('Perfil não encontrado.');
   const perfil=snap.data();
   if(perfil.tipo!=='morador'){
-    // Mantém a solicitação administrativa da Portaria, sem excluir o responsável
-    // por um condomínio e sem mudar as permissões dos demais funcionários.
     const ref=doc(db,'solicitacoesExclusaoConta',uid);
     if(!(await getDoc(ref)).exists())await setDoc(ref,{uid,status:'pendente',criadoEm:serverTimestamp()});
     return {authRemovida:false,solicitacao:true};

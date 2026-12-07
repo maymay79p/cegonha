@@ -81,7 +81,6 @@ export function GoogleSignInButton({ tipo, disabled }: Props) {
       await AsyncStorage.removeItem(GOOGLE_ROLE_STORAGE_KEY);
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
 
-      // Permite escolher outra conta depois de sair do Cegonha.
       await GoogleSignin.signOut().catch(()=>{});
       const resposta = await GoogleSignin.signIn();
       if (!isSuccessResponse(resposta)) return;
@@ -90,8 +89,6 @@ export function GoogleSignInButton({ tipo, disabled }: Props) {
       if (!idToken) throw new Error('O Google não retornou o token de identidade necessário para entrar no Firebase.');
 
       const credential = GoogleAuthProvider.credential(idToken);
-      // Guardar o perfil escolhido antes do Firebase emitir o evento de login.
-      // AuthProvider abre o perfil já cadastrado, ou o cadastro de uma conta nova.
       await AsyncStorage.setItem(GOOGLE_ROLE_STORAGE_KEY,tipo);
       await signInWithCredential(auth, credential);
     } catch (e: any) {

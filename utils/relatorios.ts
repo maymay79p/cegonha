@@ -30,7 +30,6 @@ export function rankingPendencias(encomendas:EncomendaResumo[],limite=5){
   return [...mapa.values()].sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome,'pt-BR')).slice(0,limite);
 }
 
-// Aceita registros atuais do Firestore e datas serializadas de versões anteriores.
 type EncomendaPortaria = EncomendaResumo & {historico?:unknown;moradorNotificadoEm?:unknown;lembrete3dEnviado?:boolean};
 export function dataChegadaPortaria(e:EncomendaPortaria):number|null {
   function ler(valor:unknown):number|null {
@@ -57,7 +56,6 @@ export function dataChegadaPortaria(e:EncomendaPortaria):number|null {
   const eventos=Array.isArray(e.historico)?e.historico:[];
   const datas=eventos.filter(ev=>ev&&(ev.tipo==='recebida'||ev.tipo==='pendente')).map(ev=>ler(ev.data)).filter((v):v is number=>v!==null);
   if(datas.length)return Math.min(...datas);
-  // O aviso é posterior à chegada: se já tem 72h, a entrega também tem.
   return ler(e.moradorNotificadoEm);
 }
 export function estaNaPortaria(e:EncomendaPortaria):boolean {
@@ -67,7 +65,6 @@ export function encomendaAtrasada(e:EncomendaPortaria,agora=Date.now()):boolean 
   if(!estaNaPortaria(e))return false;
   const chegada=dataChegadaPortaria(e);
   if(chegada!==null)return agora-chegada>=3*24*60*60*1000;
-  // Marcador legado gravado apenas depois de três dias aguardando retirada.
   return e.lembrete3dEnviado===true;
 }
 export function contarEncomendasAtrasadas(encomendas:EncomendaPortaria[],agora=Date.now()):number {

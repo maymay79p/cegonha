@@ -1,5 +1,3 @@
-// Manutenção local, sem Cloud Functions ou faturamento. Requer credencial administrativa
-// local (Application Default Credentials). Não execute em produção sem revisar a simulação.
 const {initializeApp,applicationDefault}=require('firebase-admin/app');
 const {getFirestore,FieldValue}=require('firebase-admin/firestore');
 const PROJECT='cegonha-43403';
