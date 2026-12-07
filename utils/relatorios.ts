@@ -30,11 +30,46 @@ export function rankingPendencias(encomendas:EncomendaResumo[],limite=5){
   return [...mapa.values()].sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome,'pt-BR')).slice(0,limite);
 }
 
-// Atraso do morador: encomenda recebida há mais de 72 horas e ainda pendente.
-export function contarEncomendasAtrasadas(encomendas:EncomendaResumo[],agora=Date.now()):number {
-  return encomendas.filter(e=>{
-    if(e.status!=='pendente')return false;
-    const chegada=timestampMs(e.recebidaEm);
-    return chegada!==null&&agora-chegada>3*24*60*60*1000;
-  }).length;
+// Aceita registros atuais do Firestore e datas serializadas de versões anteriores.
+type EncomendaPortaria = EncomendaResumo & {historico?:unknown;moradorNotificadoEm?:unknown;lembrete3dEnviado?:boolean};
+export function dataChegadaPortaria(e:EncomendaPortaria):number|null {
+  function ler(valor:unknown):number|null {
+    if(typeof valor==='string'){
+      const s=valor.trim();
+      if(!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(s))return null;
+      const t=Date.parse(s);
+      return Number.isFinite(t)&&t>0?t:null;
+    }
+    if(typeof valor==='number'){
+      const t=valor>0&&valor<1e11?valor*1000:valor;
+      return Number.isFinite(t)&&t>0?t:null;
+    }
+    if(valor&&typeof valor==='object'){
+      const v=valor as {seconds?:unknown;nanoseconds?:unknown;_seconds?:unknown;_nanoseconds?:unknown};
+      const seg=v.seconds??v._seconds;
+      const nano=v.nanoseconds??v._nanoseconds??0;
+      if(typeof seg==='number'&&typeof nano==='number'&&Number.isFinite(seg)&&seg>0&&Number.isFinite(nano)&&nano>=0&&nano<1e9)return seg*1000+nano/1e6;
+    }
+    try { const t=timestampMs(valor);return t!==null&&t>0?t:null; } catch {return null;}
+  }
+  const chegada=ler(e.recebidaEm);
+  if(chegada!==null)return chegada;
+  const eventos=Array.isArray(e.historico)?e.historico:[];
+  const datas=eventos.filter(ev=>ev&&(ev.tipo==='recebida'||ev.tipo==='pendente')).map(ev=>ler(ev.data)).filter((v):v is number=>v!==null);
+  if(datas.length)return Math.min(...datas);
+  // O aviso é posterior à chegada: se já tem 72h, a entrega também tem.
+  return ler(e.moradorNotificadoEm);
+}
+export function estaNaPortaria(e:EncomendaPortaria):boolean {
+  return (e.status==='pendente'||e.status==='recebida')&&!e.retiradaEm;
+}
+export function encomendaAtrasada(e:EncomendaPortaria,agora=Date.now()):boolean {
+  if(!estaNaPortaria(e))return false;
+  const chegada=dataChegadaPortaria(e);
+  if(chegada!==null)return agora-chegada>=3*24*60*60*1000;
+  // Marcador legado gravado apenas depois de três dias aguardando retirada.
+  return e.lembrete3dEnviado===true;
+}
+export function contarEncomendasAtrasadas(encomendas:EncomendaPortaria[],agora=Date.now()):number {
+  return encomendas.filter(e=>encomendaAtrasada(e,agora)).length;
 }

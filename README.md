@@ -4,7 +4,7 @@ Aplicativo móvel desenvolvido como Trabalho de Conclusão de Curso (TCC) em inf
 
 ## Funcionalidades
 
-- Morador: acompanha encomendas, registra entregas esperadas, recebe avisos internos, consulta o código de retirada, participa do mural e pode excluir a própria conta. O contador Atrasadas mostra encomendas ainda na portaria há mais de 72 horas; elas também integram o total Na portaria.
+- Morador: acompanha encomendas, registra entregas esperadas, recebe avisos internos, consulta o código de retirada, participa do mural e pode excluir a própria conta. O contador Atrasadas mostra encomendas ainda na portaria há pelo menos 72 horas; elas também integram o total Na portaria. O contador considera registros antigos e abre a lista filtrada de atrasadas.
 - Portaria: registra chegadas manualmente ou por OCR, confirma retiradas, aprova vínculos de moradores, consulta indicadores e modera o mural.
 - A conta que cria o condomínio autoriza ou recusa a segunda portaria. O limite é de duas contas autorizadas; o código do condomínio não concede acesso sozinho.
 - Cadastro com confirmação de senha e e-mail, login por e-mail ou Google (build nativa), recuperação de senha, perfil, temas e recursos de acessibilidade.

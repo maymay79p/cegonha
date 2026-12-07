@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AppText as Text } from '../components/AppText';
 import { radius, shadow, ThemeColors } from '../theme';
-import { contarEncomendasAtrasadas } from '../utils/relatorios';
+import { contarEncomendasAtrasadas, estaNaPortaria } from '../utils/relatorios';
 
 export default function MoradorHome({ navigation }: any) {
   const { user, perfil } = useAuth();
@@ -21,11 +21,12 @@ export default function MoradorHome({ navigation }: any) {
   useEffect(() => {
     const atualizar = () => setAgora(Date.now());
     const timer = setInterval(atualizar, 1000);
+    const removerFoco = navigation.addListener('focus', atualizar);
     const listener = AppState.addEventListener('change', estado => {
       if (estado === 'active') atualizar();
     });
-    return () => { clearInterval(timer); listener.remove(); };
-  }, []);
+    return () => { clearInterval(timer); listener.remove(); removerFoco(); };
+  }, [navigation]);
 
   useEffect(() => {
     setPendentes([]);setEsperadas([]);
@@ -35,7 +36,8 @@ export default function MoradorHome({ navigation }: any) {
       snap => {
         const lista = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
         lista.sort((a,b)=>(b.recebidaEm?.seconds||0)-(a.recebidaEm?.seconds||0));
-        setPendentes(lista.filter(e => e.status === 'pendente'));
+        setAgora(Date.now());
+        setPendentes(lista.filter(estaNaPortaria));
       },
       () => setPendentes([])
     );
@@ -83,7 +85,7 @@ export default function MoradorHome({ navigation }: any) {
     <View style={styles.statsRow}>
       <View style={styles.stat}><Text style={styles.number}>{pendentes.length}</Text><Text style={styles.statLabel}>Na portaria</Text></View>
       <View style={styles.stat}><Text style={styles.number}>{esperadas.length}</Text><Text style={styles.statLabel}>Esperadas</Text></View>
-      <View style={styles.stat}><Text style={[styles.number, atrasadas > 0 && {color:colors.warning}]}>{atrasadas}</Text><Text style={styles.statLabel}>Atrasadas</Text></View>
+      <TouchableOpacity style={styles.stat} disabled={!temCondominio} accessibilityRole="button" accessibilityLabel={`${atrasadas} encomendas atrasadas. Ver entregas`} onPress={()=>navigation.navigate('MinhasEncomendas',{filtroInicial:'atrasadas',atualizadoEm:Date.now()})}><Text style={[styles.number, atrasadas > 0 && {color:colors.warning}]}>{atrasadas}</Text><Text style={styles.statLabel}>Atrasadas</Text></TouchableOpacity>
     </View>
 
     <View style={styles.actionsRow}>

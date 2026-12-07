@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { AppState, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { db } from '../firebase';
@@ -10,9 +10,11 @@ import { EmptyState, LoadingCards } from '../components/States';
 import { correspondeBusca, montarTextoBuscaEncomenda } from '../utils/busca';
 import { radius, ThemeColors } from '../theme';
 
-type Filtro='todas'|'pendente'|'retirada'|'hoje';
+import { dataChegadaPortaria, encomendaAtrasada, estaNaPortaria } from '../utils/relatorios';
 
-export default function MoradorEncomendas({navigation}:any){
+type Filtro='todas'|'pendente'|'retirada'|'hoje'|'atrasadas';
+
+export default function MoradorEncomendas({navigation,route}:any){
   const {user,perfil}=useAuth();
   const {colors}=useTheme();
   const styles=useMemo(()=>makeStyles(colors),[colors]);
@@ -20,30 +22,41 @@ export default function MoradorEncomendas({navigation}:any){
   const [loading,setLoading]=useState(true);
   const [filtro,setFiltro]=useState<Filtro>('todas');
   const [busca,setBusca]=useState('');
+  const [agora,setAgora]=useState(Date.now);
+  useEffect(()=>{
+    const atualizar=()=>setAgora(Date.now());
+    const timer=setInterval(atualizar,1000);
+    const foco=navigation.addListener('focus',atualizar);
+    const app=AppState.addEventListener('change',estado=>{if(estado==='active')atualizar();});
+    return()=>{clearInterval(timer);foco();app.remove();};
+  },[navigation]);
+  useEffect(()=>{if(route?.params?.filtroInicial==='atrasadas'){setFiltro('atrasadas');setBusca('');}},[route?.params?.filtroInicial,route?.params?.atualizadoEm]);
 
   useEffect(()=>{
-    if(!user){setItens([]);setLoading(false);return;}
+    setItens([]);
+    if(!user||!perfil?.condominioId){setLoading(false);return;}
     setLoading(true);
-    const q=query(collection(db,'encomendas'),where('moradorId','==',user.uid));
+    const q=query(collection(db,'encomendas'),where('moradorId','==',user.uid),where('condominioId','==',perfil.condominioId));
     const unsub=onSnapshot(q,snap=>{
       const l=snap.docs.map(d=>({id:d.id,...d.data()})) as any[];
-      l.sort((a,b)=>(b.recebidaEm?.seconds||0)-(a.recebidaEm?.seconds||0));
+      l.sort((a,b)=>(dataChegadaPortaria(b)??0)-(dataChegadaPortaria(a)??0));
+      setAgora(Date.now());
       setItens(l);
       setLoading(false);
-    },()=>setLoading(false));
+    },()=>{setItens([]);setLoading(false);});
     return unsub;
-  },[user?.uid]);
+  },[user?.uid,perfil?.condominioId]);
 
   const exibidos=useMemo(()=>{
-    const hoje=new Date();hoje.setHours(0,0,0,0);
+    const hoje=new Date(agora);hoje.setHours(0,0,0,0);
     return itens.filter(i=>{
-      const data=i.recebidaEm?.toDate?.()?.getTime?.()||0;
-      const ok=filtro==='todas'||(filtro==='hoje'&&data>=hoje.getTime())||i.status===filtro;
+      const data=dataChegadaPortaria(i)??0;
+      const ok=filtro==='todas'||(filtro==='hoje'&&data>=hoje.getTime())||(filtro==='pendente'&&estaNaPortaria(i))||(filtro==='atrasadas'&&encomendaAtrasada(i,agora))||(filtro==='retirada'&&i.status==='retirada');
       return ok&&correspondeBusca(montarTextoBuscaEncomenda(i),busca);
     });
-  },[itens,filtro,busca]);
+  },[itens,filtro,busca,agora]);
 
-  const filtros:[Filtro,string][]=[['todas','Todas'],['pendente','Na portaria'],['retirada','Retiradas'],['hoje','Hoje']];
+  const filtros:[Filtro,string][]=[['todas','Todas'],['pendente','Na portaria'],['atrasadas','Atrasadas'],['retirada','Retiradas'],['hoje','Hoje']];
 
   return <View style={styles.container}>
     <Text style={styles.eyebrow}>HISTÓRICO</Text>
@@ -60,11 +73,11 @@ export default function MoradorEncomendas({navigation}:any){
       }}/>
     </View>
 
-    {loading?<LoadingCards/>:<FlatList data={exibidos} keyExtractor={i=>i.id} contentContainerStyle={{paddingBottom:120}} ListEmptyComponent={<EmptyState icon="cube-outline" title="Nenhuma encomenda" text="Nenhuma encomenda corresponde à aba ou à pesquisa atual."/>} renderItem={({item})=><TouchableOpacity style={styles.card} onPress={()=>navigation.navigate('Detalhes',{encomenda:item})}>
-      <View style={styles.top}><Text style={styles.cardTitle}>{item.status==='retirada'?'Encomenda retirada':'Aguardando na portaria'}</Text><View style={[styles.dot,item.status==='retirada'?styles.dotDone:styles.dotPending]}/></View>
+    {loading?<LoadingCards/>:<FlatList data={exibidos} extraData={agora} keyExtractor={i=>i.id} contentContainerStyle={{paddingBottom:120}} ListEmptyComponent={<EmptyState icon="cube-outline" title="Nenhuma encomenda" text="Nenhuma encomenda corresponde à aba ou à pesquisa atual."/>} renderItem={({item})=><TouchableOpacity style={styles.card} onPress={()=>navigation.navigate('Detalhes',{encomenda:item})}>
+      <View style={styles.top}><Text style={styles.cardTitle}>{item.status==='retirada'?'Encomenda retirada':encomendaAtrasada(item,agora)?'Atrasada na portaria':'Aguardando na portaria'}</Text><View style={[styles.dot,item.status==='retirada'?styles.dotDone:styles.dotPending]}/></View>
       {!!item.descricao&&<Text style={styles.desc}>{item.descricao}</Text>}
       {(item.bloco||item.apartamento)&&<Text style={styles.location}>Bloco {item.bloco||'—'} · Ap. {item.apartamento||'—'}</Text>}
-      <View style={styles.bottom}><Text style={styles.code}>{item.codigoReferencia?'#'+item.codigoReferencia:''}</Text><Text style={styles.date}>{item.recebidaEm?.toDate?.().toLocaleString('pt-BR')||''}</Text></View>
+      <View style={styles.bottom}><Text style={styles.code}>{item.codigoReferencia?'#'+item.codigoReferencia:''}</Text><Text style={styles.date}>{dataChegadaPortaria(item)!==null?new Date(dataChegadaPortaria(item)!).toLocaleString('pt-BR'):''}</Text></View>
     </TouchableOpacity>}/>}  
   </View>;
 }
