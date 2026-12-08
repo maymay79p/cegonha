@@ -214,7 +214,7 @@ export default function Perfil({ navigation }: any) {
       <Text style={styles.cardLabel}>CONDOMÍNIO</Text><Text style={styles.condoName}>{perfil.condominioNome || 'Ainda sem condomínio vinculado'}</Text>
       {!!perfil.condominioCodigo && <TouchableOpacity style={styles.codeRow} onPress={copiarCodigo}><Text style={styles.code}>{perfil.condominioCodigo}</Text><Ionicons name="copy-outline" size={17} color={colors.muted}/><Text style={styles.copyText}>Copiar</Text></TouchableOpacity>}
       {ehPortaria&&!!perfil.condominioId&&!portariaLiberada&&<Text style={{color:colors.warning,marginTop:10}}>Acesso à portaria bloqueado até que o criador do condomínio autorize esta conta. O limite é de duas portarias.</Text>}
-      {!!perfil.condominioId && (!ehPortaria||portariaLiberada) && <TouchableOpacity style={styles.menuRow} onPress={()=>navigation.navigate('Condominio')}><View style={styles.menuLeft}><Ionicons name="location-outline" size={21} color={colors.text}/><Text style={styles.menuText}>Endereço e localização no mapa</Text></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>}
+      {!!perfil.condominioId && (!ehPortaria||portariaLiberada) && <TouchableOpacity style={styles.menuRow} onPress={()=>navigation.navigate('Condominio')}><View style={styles.menuLeft}><Ionicons name="location-outline" size={21} color={colors.text}/><Text style={styles.menuText}>Endereço do condomínio</Text></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>}
     </View>
 
     {!perfil.condominioId && <View style={styles.card}>

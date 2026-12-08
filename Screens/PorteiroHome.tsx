@@ -99,7 +99,7 @@ export default function PorteiroHome({ navigation }: any) {
       <TouchableOpacity style={styles.quick} onPress={()=>navigation.navigate('AtividadesPortaria')}><Ionicons name="receipt-outline" size={20} color={colors.porter}/><Text style={styles.quickText}>Atividades</Text></TouchableOpacity>
     </View>
     <View style={styles.quickRow}>
-      <TouchableOpacity style={styles.quick} onPress={()=>navigation.navigate('Condominio')}><Ionicons name="location-outline" size={20} color={colors.porter}/><Text style={styles.quickText}>Condomínio e mapa</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.quick} onPress={()=>navigation.navigate('Condominio')}><Ionicons name="location-outline" size={20} color={colors.porter}/><Text style={styles.quickText}>Dados do condomínio</Text></TouchableOpacity>
       <TouchableOpacity style={styles.quick} onPress={()=>navigation.navigate('Ajuda')}><Ionicons name="help-circle-outline" size={20} color={colors.porter}/><Text style={styles.quickText}>Ajuda e sobre</Text></TouchableOpacity>
     </View>
     <TouchableOpacity style={styles.reports} onPress={()=>navigation.navigate('Relatorios')}><View style={styles.requestLeft}><Ionicons name="analytics-outline" size={21} color={colors.porter}/><View style={{flex:1,minWidth:0}}><Text style={styles.requestText}>Relatórios</Text><Text style={styles.peopleHint}>Veja os números e atividades</Text></View></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></TouchableOpacity>

@@ -71,7 +71,7 @@ export default function MoradorHome({ navigation }: any) {
     ) : <>
       <TouchableOpacity style={styles.linkBox} onPress={() => navigation.navigate('Condominio')}>
         <View style={styles.linkIcon}><Ionicons name="location-outline" size={19} color={colors.accent} /></View>
-        <View style={styles.linkCopy}><Text style={styles.linkTitle}>Meu condomínio</Text><Text style={styles.linkText}>Veja endereço, código e localização no mapa.</Text></View>
+        <View style={styles.linkCopy}><Text style={styles.linkTitle}>Meu condomínio</Text><Text style={styles.linkText}>Veja o endereço e o código do condomínio.</Text></View>
         <Ionicons name="chevron-forward" size={18} color={colors.muted} />
       </TouchableOpacity>
       <TouchableOpacity style={styles.peopleBox} onPress={() => navigation.navigate('PessoasCondominio')}>
