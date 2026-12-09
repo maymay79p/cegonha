@@ -1,0 +1,969 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && !exists(/databases/$(database)/documents/contasExcluidas/$(request.auth.uid));
+    }
+    function exclusaoMorador(uid) {
+      return logado() && request.auth.uid == uid && perfil().tipo == 'morador'
+        && existsAfter(/databases/$(database)/documents/contasExcluidas/$(uid));
+    }
+    function escopoUnidade(p) {
+      return p.get('condominioId','') != '' ? p.condominioId : p.get('unidadeCondominioId','');
+    }
+    function chaveUnidade(p) {
+      return escopoUnidade(p) + '|' + p.bloco.trim().upper() + '|' + p.apartamento.trim().upper();
+    }
+    function unidadeValida(p) {
+      return p.bloco is string && p.apartamento is string
+        && p.bloco.trim().size() > 0 && p.bloco.size() <= 30
+        && p.apartamento.trim().size() > 0 && p.apartamento.size() <= 30
+        && !p.bloco.matches('.*[|/].*') && !p.apartamento.matches('.*[|/].*');
+    }
+    function temReserva(p,uid) {
+      let chave = chaveUnidade(p);
+      return unidadeValida(p)
+        && existsAfter(/databases/$(database)/documents/unidadesOcupadas/$(chave))
+        && getAfter(/databases/$(database)/documents/unidadesOcupadas/$(chave)).data.uid == uid;
+    }
+    function reservaExigida(p) {
+      return p.tipo == 'morador' && escopoUnidade(p) != ''
+        && (p.get('unidadeCondominioId','') != '' || exists(/databases/$(database)/documents/unidadesProntas/$(escopoUnidade(p))));
+    }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function criadorCondominio(id) {
+      return id is string && id.size() > 0
+        && get(/databases/$(database)/documents/condominios/$(id)).data.criadoPor == request.auth.uid;
+    }
+    function segundaPortaria(id,uid) {
+      return exists(/databases/$(database)/documents/portariasCondominio/$(id))
+        && get(/databases/$(database)/documents/portariasCondominio/$(id)).data.segundoUid == uid;
+    }
+    function portariaAutorizada(id) {
+      return criadorCondominio(id) || segundaPortaria(id,request.auth.uid);
+    }
+    function porteiro() {
+      return logado()
+        && perfil().tipo == 'porteiro'
+        && perfil().get('condominioId', '') is string
+        && perfil().get('condominioId', '').size() > 0
+        && portariaAutorizada(perfil().condominioId);
+    }
+    function morador() { return logado() && perfil().tipo == 'morador'; }
+
+    function mesmoCondominio(id) {
+      return logado()
+        && id is string
+        && id.size() > 0
+        && perfil().get('condominioId', '') == id
+        && (perfil().tipo != 'porteiro' || portariaAutorizada(id));
+    }
+
+    function usuarioExiste(uid) {
+      return uid is string
+        && uid.size() > 0
+        && exists(/databases/$(database)/documents/usuarios/$(uid));
+    }
+
+    function usuarioNoCondominio(uid, condominioId) {
+      return usuarioExiste(uid)
+        && get(/databases/$(database)/documents/usuarios/$(uid)).data.get('condominioId', '') == condominioId;
+    }
+
+    function moradorExiste(uid) {
+      return usuarioExiste(uid)
+        && get(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'morador';
+    }
+
+    function moradorNoCondominio(uid, condominioId) {
+      return moradorExiste(uid)
+        && get(/databases/$(database)/documents/usuarios/$(uid)).data.get('condominioId', '') == condominioId;
+    }
+
+    function diretorioValido(uid) {
+      return logado()
+        && request.auth.uid == uid
+        && existsAfter(/databases/$(database)/documents/usuarios/$(uid))
+        && request.resource.data.keys().hasOnly(['uid','nome','tipo','condominioId','bloco','apartamento','atualizadoEm'])
+        && request.resource.data.uid == uid
+        && request.resource.data.nome == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('nome', '')
+        && request.resource.data.tipo == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('tipo', '')
+        && request.resource.data.condominioId == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('condominioId', '')
+        && request.resource.data.bloco == (getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'porteiro' || getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bloco', '') == null ? '' : getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bloco', ''))
+        && request.resource.data.apartamento == (getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'porteiro' || getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('apartamento', '') == null ? '' : getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('apartamento', ''))
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 120
+        && request.resource.data.tipo in ['morador','porteiro']
+        && request.resource.data.condominioId is string
+        && request.resource.data.bloco is string
+        && request.resource.data.bloco.size() <= 30
+        && request.resource.data.apartamento is string
+        && request.resource.data.apartamento.size() <= 30;
+    }
+
+    function solicitacaoAprovadaPara(novoCondominioId, solicitacaoId) {
+      return solicitacaoId is string
+        && solicitacaoId.size() > 0
+        && exists(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId))
+        && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.moradorId == request.auth.uid
+        && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.condominioId == novoCondominioId
+        && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.status == 'aprovada'
+        && get(/databases/$(database)/documents/solicitacoesCondominio/$(solicitacaoId)).data.get('solicitanteTipo', 'morador') == perfil().tipo
+        && (perfil().tipo != 'porteiro' || segundaPortaria(novoCondominioId,request.auth.uid));
+    }
+
+    function banidoNoMural(condominioId, uid) {
+      return exists(/databases/$(database)/documents/muralBanidos/$(condominioId + '_' + uid))
+        && get(/databases/$(database)/documents/muralBanidos/$(condominioId + '_' + uid)).data.get('ativo', false) == true
+        && get(/databases/$(database)/documents/muralBanidos/$(condominioId + '_' + uid)).data.get('condominioId', '') == condominioId;
+    }
+
+    function notificacaoVinculoValidaParaMorador() {
+      return request.resource.data.tipo == 'vinculo'
+        && request.resource.data.referenciaId is string
+        && request.resource.data.referenciaId.size() > 0
+        && existsAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId))
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.moradorId == request.resource.data.moradorId
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.status in ['aprovada', 'rejeitada'];
+    }
+
+    function avisoSolicitacaoValidoParaPortaria() {
+      return logado()
+        && perfil().tipo in ['morador', 'porteiro']
+        && perfil().get('condominioId', '') == ''
+        && request.resource.data.tipo == 'solicitacao_vinculo'
+        && request.resource.data.referenciaId is string
+        && request.resource.data.referenciaId.size() > 0
+        && existsAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId))
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.moradorId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.status == 'pendente'
+        && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.referenciaId)).data.get('solicitanteTipo', 'morador') == perfil().tipo;
+    }
+
+    function avisoPrevisaoValidoParaPortaria() {
+      return morador()
+        && request.resource.data.tipo == 'previsao'
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.referenciaId is string
+        && request.resource.data.referenciaId.size() > 0
+        && existsAfter(/databases/$(database)/documents/previsoes/$(request.resource.data.referenciaId))
+        && getAfter(/databases/$(database)/documents/previsoes/$(request.resource.data.referenciaId)).data.moradorId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/previsoes/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId;
+    }
+
+    function avisoDenunciaValidoParaPortaria(id) {
+      let ref = request.resource.data.referenciaId;
+      return logado() && request.resource.data.tipo == 'denuncia'
+        && request.resource.data.keys().hasOnly(['destinatarioTipo','condominioId','referenciaId','tipo','mensagem','lidaPor','criadaEm'])
+        && request.resource.data.destinatarioTipo == 'porteiro'
+        && request.resource.data.mensagem == 'Nova denúncia anônima no mural.'
+        && request.resource.data.lidaPor == []
+        && mesmoCondominio(request.resource.data.condominioId)
+        && ref is string && id == 'denuncia_' + ref
+        && existsAfter(/databases/$(database)/documents/muralDenunciaAutores/$(ref))
+        && getAfter(/databases/$(database)/documents/muralDenunciaAutores/$(ref)).data.uid == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(ref))
+        && getAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(ref)).data.condominioId == request.resource.data.condominioId;
+    }
+
+    function avisoInteracaoEncomendaValidoParaPortaria() {
+      return morador()
+        && request.resource.data.tipo in ['retirada_solicitada', 'contestacao_encomenda']
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.encomendaId is string
+        && request.resource.data.encomendaId.size() > 0
+        && request.resource.data.referenciaId in ['retirada', 'contestacao']
+        && existsAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)/interacoes/$(request.resource.data.referenciaId))
+        && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)/interacoes/$(request.resource.data.referenciaId)).data.tipo == request.resource.data.tipo
+        && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)/interacoes/$(request.resource.data.referenciaId)).data.moradorId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)/interacoes/$(request.resource.data.referenciaId)).data.encomendaId == request.resource.data.encomendaId
+        && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)/interacoes/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId;
+    }
+
+    function avisoRespostaMuralValido() {
+      return request.resource.data.tipo == 'resposta_mural'
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.remetenteId == request.auth.uid
+        && request.resource.data.remetenteNome == perfil().get('nome', '')
+        && request.resource.data.destinatarioId is string
+        && request.resource.data.destinatarioId.size() > 0
+        && request.resource.data.destinatarioId != request.auth.uid
+        && usuarioNoCondominio(request.resource.data.destinatarioId, request.resource.data.condominioId)
+        && request.resource.data.referenciaId is string
+        && request.resource.data.referenciaId.size() > 0
+        && existsAfter(/databases/$(database)/documents/mural/$(request.resource.data.referenciaId))
+        && getAfter(/databases/$(database)/documents/mural/$(request.resource.data.referenciaId)).data.autorId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/mural/$(request.resource.data.referenciaId)).data.condominioId == request.resource.data.condominioId
+        && getAfter(/databases/$(database)/documents/mural/$(request.resource.data.referenciaId)).data.respostaParaAutorId == request.resource.data.destinatarioId
+        && request.resource.data.destinatarioTipo == get(/databases/$(database)/documents/usuarios/$(request.resource.data.destinatarioId)).data.tipo
+        && (
+          (request.resource.data.destinatarioTipo == 'morador'
+            && request.resource.data.moradorId == request.resource.data.destinatarioId
+            && request.resource.data.lida == false) ||
+          (request.resource.data.destinatarioTipo == 'porteiro'
+            && request.resource.data.lidaPor is list
+            && request.resource.data.lidaPor.size() == 0)
+        );
+    }
+
+    match /condominios/{condominioId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['nome','codigo','codigoExibicao','criadoPor','criadoEm'])
+        && request.resource.data.criadoPor == request.auth.uid
+        && request.resource.data.codigo == condominioId
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() >= 3
+        && request.resource.data.nome.size() <= 160;
+      allow update: if logado()
+        && (resource.data.criadoPor == request.auth.uid || (porteiro() && mesmoCondominio(condominioId)))
+        && request.resource.data.criadoPor == resource.data.criadoPor
+        && request.resource.data.codigo == resource.data.codigo
+        && request.resource.data.get('codigoExibicao', '') == resource.data.get('codigoExibicao', '')
+        && !request.resource.data.keys().hasAny(['endereco'])
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() >= 3
+        && request.resource.data.nome.size() <= 160
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome','endereco','atualizadoEm']);
+      allow delete: if false;
+    }
+
+    match /portariasCondominio/{condominioId} {
+      function solicitacaoDaVaga(uid) {
+        let id = uid + '_' + condominioId;
+        return existsAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id))
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.moradorId == uid
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.condominioId == condominioId
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.get('solicitanteTipo','morador') == 'porteiro'
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.status == 'aprovada'
+          && getAfter(/databases/$(database)/documents/solicitacoesCondominio/$(id)).data.decididoPorId == request.auth.uid;
+      }
+      allow get: if resource == null || (logado() &&
+        (resource.data.segundoUid == request.auth.uid || criadorCondominio(condominioId)
+          || (perfil().tipo == 'porteiro' && perfil().get('condominioId','') == condominioId)));
+      allow list: if false;
+      allow create: if porteiro() && mesmoCondominio(condominioId) && criadorCondominio(condominioId)
+        && request.resource.data.keys().hasOnly(['segundoUid','autorizadoPor'])
+        && request.resource.data.autorizadoPor == request.auth.uid
+        && request.resource.data.segundoUid is string && request.resource.data.segundoUid != request.auth.uid
+        && usuarioExiste(request.resource.data.segundoUid)
+        && get(/databases/$(database)/documents/usuarios/$(request.resource.data.segundoUid)).data.tipo == 'porteiro'
+        && ((get(/databases/$(database)/documents/usuarios/$(request.resource.data.segundoUid)).data.get('condominioId','') == ''
+          && solicitacaoDaVaga(request.resource.data.segundoUid))
+          || usuarioNoCondominio(request.resource.data.segundoUid,condominioId));
+      allow update, delete: if false;
+    }
+
+    match /condominioDetalhes/{condominioId} {
+      allow read: if logado() && mesmoCondominio(condominioId);
+      allow create, update: if porteiro()
+        && mesmoCondominio(condominioId)
+        && request.resource.data.keys().hasOnly(['endereco','atualizadoEm'])
+        && request.resource.data.endereco is string
+        && request.resource.data.endereco.size() >= 5
+        && request.resource.data.endereco.size() <= 300;
+      allow delete: if false;
+    }
+
+    match /unidadesProntas/{condominioId} {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if porteiro() && mesmoCondominio(condominioId)
+        && request.resource.data.keys().hasOnly(['pronta'])
+        && request.resource.data.pronta == true;
+    }
+    match /unidadesOcupadas/{chave} {
+      function corresponde(p,d) {
+        return p.tipo == 'morador' && escopoUnidade(p) == d.condominioId
+          && unidadeValida(p) && chave == chaveUnidade(p)
+          && d.bloco == p.bloco.trim().upper() && d.apartamento == p.apartamento.trim().upper();
+      }
+      function dadosValidos() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid','condominioId','bloco','apartamento'])
+          && d.uid is string && d.condominioId is string
+          && exists(/databases/$(database)/documents/condominios/$(d.condominioId))
+          && corresponde(getAfter(/databases/$(database)/documents/usuarios/$(d.uid)).data,d);
+      }
+      allow get: if resource == null || (logado()
+        && (resource.data.uid == request.auth.uid || mesmoCondominio(resource.data.condominioId)));
+      allow list: if false;
+      allow create: if logado() && dadosValidos()
+        && (request.resource.data.uid == request.auth.uid ||
+          (porteiro() && mesmoCondominio(request.resource.data.condominioId)
+            && moradorNoCondominio(request.resource.data.uid,request.resource.data.condominioId)));
+      allow update: if logado() && resource.data.uid == request.auth.uid
+        && request.resource.data == resource.data && dadosValidos();
+      allow delete: if logado() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+          || escopoUnidade(getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data) != resource.data.condominioId
+          || chaveUnidade(getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data) != chave);
+    }
+
+    match /identificadoresUsuarios/{id} {
+      allow get, list: if false;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid','tipo','chave','atualizadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.tipo in ['cpf', 'telefone', 'email']
+        && request.resource.data.chave == id;
+      allow update: if logado()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','tipo','chave','atualizadoEm'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.tipo == resource.data.tipo
+        && request.resource.data.chave == resource.data.chave
+        && request.resource.data.chave == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['atualizadoEm']);
+      allow delete: if logado() && ((resource != null && resource.data.uid == request.auth.uid) || (resource == null && exclusaoMorador(request.auth.uid)));
+    }
+
+    match /usuarios/{uid} {
+      allow create: if logado()
+        && request.auth.uid == uid
+        && request.resource.data.tipo in ['morador', 'porteiro']
+        && request.resource.data.condominioId is string
+        && (!reservaExigida(request.resource.data) || temReserva(request.resource.data,uid))
+        && (
+          (request.resource.data.tipo == 'morador' && request.resource.data.condominioId == '') ||
+          (request.resource.data.tipo == 'porteiro'
+            && (
+              request.resource.data.condominioId == '' ||
+              (request.resource.data.condominioId.size() == 7
+                && existsAfter(/databases/$(database)/documents/condominios/$(request.resource.data.condominioId))
+                && getAfter(/databases/$(database)/documents/condominios/$(request.resource.data.condominioId)).data.criadoPor == request.auth.uid)
+            ))
+        );
+      allow read: if logado() && (
+        request.auth.uid == uid
+      );
+      allow update: if logado()
+        && request.auth.uid == uid
+        && request.resource.data.tipo == resource.data.tipo
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'nome','cpf','telefone','telefoneDigitos','bloco','apartamento','atualizadoEm','cep','rua','numero','bairro','cidade','estado',
+          'mostrarCodigoCondominio','condominioId','condominioNome','condominioCodigo',
+          'vinculoSolicitacaoId','vinculadoEm','unidadeCondominioId'
+        ])
+        && (!reservaExigida(request.resource.data) ||
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bloco','apartamento','condominioId','unidadeCondominioId'])) || temReserva(request.resource.data,uid))
+        && (request.resource.data.tipo != 'morador' || request.resource.data.condominioId == '' || request.resource.data.get('unidadeCondominioId','') in ['',request.resource.data.condominioId])
+        && (resource.data.get('unidadeCondominioId','') == '' || request.resource.data.get('unidadeCondominioId','') != '')
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 120
+        && request.resource.data.get('cpf', '') is string
+        && request.resource.data.get('cpf', '').size() <= 11
+        && request.resource.data.get('telefoneDigitos', '') is string
+        && request.resource.data.get('telefoneDigitos', '').size() <= 11
+        && request.resource.data.get('bloco', '') is string
+        && request.resource.data.get('bloco', '').size() <= 30
+        && request.resource.data.get('apartamento', '') is string
+        && request.resource.data.get('apartamento', '').size() <= 30
+        && request.resource.data.get('cep','') is string
+        && request.resource.data.get('cep','').size() <= 8
+        && request.resource.data.get('rua','') is string
+        && request.resource.data.get('rua','').size() <= 120
+        && request.resource.data.get('numero','') is string
+        && request.resource.data.get('numero','').size() <= 15
+        && request.resource.data.get('bairro','') is string
+        && request.resource.data.get('bairro','').size() <= 80
+        && request.resource.data.get('cidade','') is string
+        && request.resource.data.get('cidade','').size() <= 80
+        && request.resource.data.get('estado','') is string
+        && request.resource.data.get('estado','').size() <= 2
+        && (
+          (
+            request.resource.data.condominioId == resource.data.get('condominioId', '')
+            && request.resource.data.get('condominioNome', '') == resource.data.get('condominioNome', '')
+            && request.resource.data.get('condominioCodigo', '') == resource.data.get('condominioCodigo', '')
+          ) ||
+          (
+            resource.data.tipo in ['morador', 'porteiro']
+            && resource.data.get('condominioId', '') == ''
+            && request.resource.data.condominioId is string
+            && request.resource.data.condominioId.size() == 7
+            && exists(/databases/$(database)/documents/condominios/$(request.resource.data.condominioId))
+            && solicitacaoAprovadaPara(request.resource.data.condominioId, request.resource.data.get('vinculoSolicitacaoId', ''))
+            && request.resource.data.get('condominioNome', '') == get(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.vinculoSolicitacaoId)).data.condominioNome
+            && request.resource.data.get('condominioCodigo', '') == get(/databases/$(database)/documents/solicitacoesCondominio/$(request.resource.data.vinculoSolicitacaoId)).data.condominioCodigo
+          )
+        );
+      allow delete: if exclusaoMorador(uid);
+    }
+
+    match /enderecosEntrega/{uid} {
+      allow get: if (logado() && request.auth.uid == uid) || (porteiro() && mesmoCondominio(resource.data.condominioId));
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow create, update: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','condominioId','cep','rua','numero','bairro','cidade','estado','atualizadoEm'])
+        && request.resource.data.uid == uid
+        && getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'morador'
+        && request.resource.data.condominioId == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('condominioId','')
+        && request.resource.data.cep == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('cep','')
+        && request.resource.data.rua == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('rua','')
+        && request.resource.data.numero == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('numero','')
+        && request.resource.data.bairro == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bairro','')
+        && request.resource.data.cidade == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('cidade','')
+        && request.resource.data.estado == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('estado','')
+        && request.resource.data.get('cep','') is string
+        && request.resource.data.get('cep','').size() <= 8
+        && request.resource.data.get('rua','') is string
+        && request.resource.data.get('rua','').size() <= 120
+        && request.resource.data.get('numero','') is string
+        && request.resource.data.get('numero','').size() <= 15
+        && request.resource.data.get('bairro','') is string
+        && request.resource.data.get('bairro','').size() <= 80
+        && request.resource.data.get('cidade','') is string
+        && request.resource.data.get('cidade','').size() <= 80
+        && request.resource.data.get('estado','') is string
+        && request.resource.data.get('estado','').size() <= 2;
+      allow delete: if exclusaoMorador(uid);
+    }
+
+    match /contasExcluidas/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid)
+        || (porteiro() && mesmoCondominio(resource.data.condominioId));
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow create: if logado() && request.auth.uid == uid && perfil().tipo == 'morador'
+        && request.resource.data.keys().hasOnly(['uid','condominioId','excluidaEm'])
+        && request.resource.data.uid == uid
+        && request.resource.data.condominioId == perfil().get('condominioId','')
+        && request.resource.data.excluidaEm == request.time
+        && !existsAfter(/databases/$(database)/documents/usuarios/$(uid))
+        && !existsAfter(/databases/$(database)/documents/diretorioUsuarios/$(uid))
+        && !existsAfter(/databases/$(database)/documents/enderecosEntrega/$(uid))
+        && !existsAfter(/databases/$(database)/documents/fotosPerfil/$(uid));
+      allow update, delete: if false;
+    }
+
+    match /diretorioUsuarios/{uid} {
+      allow get: if logado() && (request.auth.uid == uid || mesmoCondominio(resource.data.get('condominioId', '')));
+      allow list: if logado() && mesmoCondominio(resource.data.get('condominioId', ''));
+      allow create, update: if diretorioValido(uid);
+      allow delete: if exclusaoMorador(uid);
+    }
+
+    match /fotosPerfil/{uid} {
+      allow read, create, update, delete: if logado() && request.auth.uid == uid;
+    }
+
+    match /pushDispositivos/{id} {
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid','tipo','condominioId','token','plataforma','ativo','atualizadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.tipo == perfil().tipo
+        && request.resource.data.condominioId == perfil().get('condominioId', '')
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20
+        && request.resource.data.token.size() <= 300
+        && request.resource.data.plataforma in ['android', 'ios']
+        && request.resource.data.ativo == true;
+      allow update: if logado()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','tipo','condominioId','token','plataforma','ativo','atualizadoEm'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.tipo == perfil().tipo
+        && request.resource.data.condominioId == perfil().get('condominioId', '')
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20
+        && request.resource.data.token.size() <= 300
+        && request.resource.data.plataforma in ['android', 'ios']
+        && request.resource.data.ativo == true;
+      allow read: if logado() && resource.data.uid == request.auth.uid;
+      allow delete: if logado() && resource.data.uid == request.auth.uid;
+    }
+
+    match /solicitacoesCondominio/{id} {
+      allow create: if logado()
+        && perfil().tipo in ['morador', 'porteiro']
+        && perfil().get('condominioId', '') == ''
+        && request.resource.data.moradorId == request.auth.uid
+        && request.resource.data.status == 'pendente'
+        && (perfil().tipo != 'morador' || !exists(/databases/$(database)/documents/unidadesProntas/$(request.resource.data.condominioId)) || (perfil().get('unidadeCondominioId','') == request.resource.data.condominioId && temReserva(perfil(),request.auth.uid)))
+        && request.resource.data.get('solicitanteTipo', 'morador') == perfil().tipo
+        && (perfil().tipo != 'porteiro' || !exists(/databases/$(database)/documents/portariasCondominio/$(request.resource.data.condominioId)))
+        && request.resource.data.condominioId is string
+        && request.resource.data.condominioId.size() == 7
+        && id == request.auth.uid + '_' + request.resource.data.condominioId
+        && exists(/databases/$(database)/documents/condominios/$(request.resource.data.condominioId))
+        && request.resource.data.moradorNome == perfil().get('nome', '')
+        && request.resource.data.email == perfil().get('email', '')
+        && request.resource.data.get('bloco', '') == perfil().get('bloco', '')
+        && request.resource.data.get('apartamento', '') == perfil().get('apartamento', '')
+        && request.resource.data.condominioNome == get(/databases/$(database)/documents/condominios/$(request.resource.data.condominioId)).data.nome
+        && request.resource.data.condominioCodigo == get(/databases/$(database)/documents/condominios/$(request.resource.data.condominioId)).data.get('codigoExibicao', '');
+      allow read: if logado() && (
+        resource.data.moradorId == request.auth.uid ||
+        (porteiro() && mesmoCondominio(resource.data.condominioId))
+      );
+      allow update: if logado() && (
+        (
+          porteiro()
+          && mesmoCondominio(resource.data.condominioId)
+          && (resource.data.status == 'pendente' ||
+            (resource.data.status == 'aprovada' && resource.data.get('solicitanteTipo','morador') == 'porteiro'
+              && !segundaPortaria(resource.data.condominioId,resource.data.moradorId)))
+          && request.resource.data.status in ['aprovada', 'rejeitada']
+          && (resource.data.get('solicitanteTipo','morador') != 'porteiro' ||
+            (criadorCondominio(resource.data.condominioId) && (request.resource.data.status == 'rejeitada' ||
+              (existsAfter(/databases/$(database)/documents/portariasCondominio/$(resource.data.condominioId)) &&
+               getAfter(/databases/$(database)/documents/portariasCondominio/$(resource.data.condominioId)).data.segundoUid == resource.data.moradorId))))
+          && request.resource.data.moradorId == resource.data.moradorId
+          && request.resource.data.condominioId == resource.data.condominioId
+          && request.resource.data.get('solicitanteTipo', 'morador') == resource.data.get('solicitanteTipo', 'morador')
+          && request.resource.data.decididoPorId == request.auth.uid
+          && request.resource.data.decididoPorNome == perfil().get('nome', '')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decididoPorId','decididoPorNome','decididoEm','atualizadoEm'])
+        )
+        ||
+        (
+          perfil().tipo == resource.data.get('solicitanteTipo', 'morador')
+          && resource.data.moradorId == request.auth.uid
+          && request.resource.data.moradorId == resource.data.moradorId
+          && request.resource.data.condominioId == resource.data.condominioId
+          && request.resource.data.get('solicitanteTipo', 'morador') == resource.data.get('solicitanteTipo', 'morador')
+          && (
+            (
+              resource.data.status in ['pendente', 'rejeitada']
+              && request.resource.data.status == 'pendente'
+              && (perfil().tipo != 'porteiro' || !exists(/databases/$(database)/documents/portariasCondominio/$(resource.data.condominioId)))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm'])
+            )
+            ||
+            (
+              resource.data.status == 'aprovada'
+              && request.resource.data.status == 'concluida'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','concluidaEm','atualizadoEm'])
+            )
+          )
+        )
+      );
+      allow delete: if morador() && resource.data.moradorId == request.auth.uid;
+    }
+
+    match /codigosRetirada/{id} {
+      allow get: if morador() && resource.data.moradorId == request.auth.uid && mesmoCondominio(resource.data.condominioId);
+      allow list, update, delete: if false;
+      allow create: if porteiro()
+        && request.resource.data.keys().hasOnly(['codigo','moradorId','condominioId'])
+        && request.resource.data.codigo is string
+        && request.resource.data.codigo.matches('^[0-9]{6}$')
+        && mesmoCondominio(request.resource.data.condominioId)
+        && !exists(/databases/$(database)/documents/encomendas/$(id))
+        && existsAfter(/databases/$(database)/documents/encomendas/$(id))
+        && getAfter(/databases/$(database)/documents/encomendas/$(id)).data.codigoPrivado == true
+        && getAfter(/databases/$(database)/documents/encomendas/$(id)).data.moradorId == request.resource.data.moradorId
+        && getAfter(/databases/$(database)/documents/encomendas/$(id)).data.condominioId == request.resource.data.condominioId;
+    }
+
+    match /encomendas/{id} {
+      allow create: if porteiro()
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.porteiroId == request.auth.uid
+        && request.resource.data.porteiroNome == perfil().get('nome', '')
+        && request.resource.data.moradorId is string
+        && moradorNoCondominio(request.resource.data.moradorId, request.resource.data.condominioId)
+        && request.resource.data.moradorNome == get(/databases/$(database)/documents/usuarios/$(request.resource.data.moradorId)).data.get('nome', '')
+        && request.resource.data.get('bloco', '') == get(/databases/$(database)/documents/usuarios/$(request.resource.data.moradorId)).data.get('bloco', '')
+        && request.resource.data.get('apartamento', '') == get(/databases/$(database)/documents/usuarios/$(request.resource.data.moradorId)).data.get('apartamento', '')
+        && request.resource.data.origem in ['manual','ocr']
+        && request.resource.data.get('ocrScore', 0) is number
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.codigoPrivado == true
+        && !request.resource.data.keys().hasAny(['codigoRetirada','codigoValidacao'])
+        && existsAfter(/databases/$(database)/documents/codigosRetirada/$(id))
+        && getAfter(/databases/$(database)/documents/codigosRetirada/$(id)).data.moradorId == request.resource.data.moradorId
+        && getAfter(/databases/$(database)/documents/codigosRetirada/$(id)).data.condominioId == request.resource.data.condominioId
+        && request.resource.data.codigoRetiradaConfirmado == false
+        && request.resource.data.codigoReferencia is string
+        && request.resource.data.codigoReferencia.size() > 0
+        && request.resource.data.descricao is string
+        && request.resource.data.descricao.size() <= 300;
+      allow update: if porteiro()
+        && mesmoCondominio(resource.data.condominioId)
+        && request.resource.data.condominioId == resource.data.condominioId
+        && request.resource.data.moradorId == resource.data.moradorId
+        && request.resource.data.porteiroId == resource.data.porteiroId
+        && request.resource.data.get('codigoRetirada','') == resource.data.get('codigoRetirada','')
+        && request.resource.data.get('codigoPrivado',false) == resource.data.get('codigoPrivado',false)
+        && request.resource.data.codigoReferencia == resource.data.codigoReferencia
+        && request.resource.data.recebidaEm == resource.data.recebidaEm
+        && request.resource.data.origem == resource.data.origem
+        && request.resource.data.descricao == resource.data.descricao
+        && resource.data.status == 'pendente'
+        && (
+          (request.resource.data.status == 'pendente'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moradorNotificadoEm','historico','lembrete3dEnviado']))
+          || (request.resource.data.status == 'retirada'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','retiradaEm','retiradaPorId','retiradaPorNome','retiradaRecebedorNome','codigoRetiradaConfirmado','codigoValidacao','historico'])
+            && request.resource.data.retiradaPorId == request.auth.uid
+            && request.resource.data.retiradaPorNome == perfil().get('nome','')
+            && request.resource.data.retiradaEm == request.time
+            && request.resource.data.retiradaRecebedorNome is string
+            && request.resource.data.retiradaRecebedorNome.size() <= 120
+            && request.resource.data.codigoRetiradaConfirmado == true
+            && request.resource.data.codigoValidacao is string
+            && request.resource.data.codigoValidacao.matches('^[0-9]{6}$')
+            && (
+              (resource.data.get('codigoPrivado',false) == true
+                && request.resource.data.codigoValidacao == get(/databases/$(database)/documents/codigosRetirada/$(id)).data.codigo)
+              || (resource.data.get('codigoPrivado',false) == false
+                && request.resource.data.codigoValidacao == resource.data.get('codigoRetirada',''))
+            )
+          )
+        );
+      allow delete: if false;
+      allow read: if logado() && (
+        (porteiro() && mesmoCondominio(resource.data.condominioId)) ||
+        (morador() && resource.data.moradorId == request.auth.uid && mesmoCondominio(resource.data.condominioId))
+      );
+    }
+
+    match /encomendas/{encomendaId}/interacoes/{interacaoId} {
+      allow create: if morador()
+        && exists(/databases/$(database)/documents/encomendas/$(encomendaId))
+        && get(/databases/$(database)/documents/encomendas/$(encomendaId)).data.moradorId == request.auth.uid
+        && request.resource.data.encomendaId == encomendaId
+        && request.resource.data.moradorId == request.auth.uid
+        && request.resource.data.condominioId == get(/databases/$(database)/documents/encomendas/$(encomendaId)).data.condominioId
+        && mesmoCondominio(request.resource.data.condominioId)
+        && (
+          (interacaoId == 'retirada'
+            && request.resource.data.tipo == 'retirada_solicitada'
+            && request.resource.data.status == 'pendente'
+            && get(/databases/$(database)/documents/encomendas/$(encomendaId)).data.status == 'pendente') ||
+          (interacaoId == 'contestacao'
+            && request.resource.data.tipo == 'contestacao_encomenda'
+            && request.resource.data.status == 'aberta'
+            && request.resource.data.contestacaoTipo in ['nao_reconheco', 'nao_retirei'])
+        );
+
+      allow read: if logado()
+        && exists(/databases/$(database)/documents/encomendas/$(encomendaId))
+        && (
+          (morador() && get(/databases/$(database)/documents/encomendas/$(encomendaId)).data.moradorId == request.auth.uid) ||
+          (porteiro() && mesmoCondominio(get(/databases/$(database)/documents/encomendas/$(encomendaId)).data.condominioId))
+        );
+
+      allow update: if porteiro()
+        && interacaoId == 'retirada'
+        && mesmoCondominio(resource.data.condominioId)
+        && resource.data.tipo == 'retirada_solicitada'
+        && resource.data.status == 'pendente'
+        && request.resource.data.tipo == resource.data.tipo
+        && request.resource.data.encomendaId == resource.data.encomendaId
+        && request.resource.data.moradorId == resource.data.moradorId
+        && request.resource.data.condominioId == resource.data.condominioId
+        && request.resource.data.status == 'confirmada'
+        && request.resource.data.confirmadaPorId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/encomendas/$(encomendaId)).data.status == 'retirada'
+        && getAfter(/databases/$(database)/documents/encomendas/$(encomendaId)).data.retiradaPorId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','confirmadaEm','confirmadaPorId','confirmadaPorNome']);
+
+      allow delete: if false;
+    }
+
+    match /fotosEncomendas/{id} {
+      allow create: if porteiro()
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.moradorId is string
+        && moradorNoCondominio(request.resource.data.moradorId, request.resource.data.condominioId);
+      allow read: if logado() && (
+        (porteiro() && mesmoCondominio(resource.data.condominioId)) ||
+        (morador() && resource.data.moradorId == request.auth.uid)
+      );
+      allow update, delete: if false;
+    }
+
+    match /previsoes/{id} {
+      allow create: if morador()
+        && request.resource.data.moradorId == request.auth.uid
+        && request.resource.data.condominioId is string
+        && request.resource.data.condominioId.size() > 0
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.descricao is string
+        && request.resource.data.descricao.size() > 0
+        && request.resource.data.descricao.size() <= 300
+        && request.resource.data.get('codigoRastreio', '') is string
+        && request.resource.data.get('codigoRastreio', '').size() <= 150
+        && request.resource.data.get('transportadora', '') is string
+        && request.resource.data.get('transportadora', '').size() <= 120
+        && request.resource.data.get('previsao', '') is string
+        && request.resource.data.get('previsao', '').size() <= 120
+        && request.resource.data.get('atrasada', false) is bool;
+      allow read: if logado() && (
+        resource.data.moradorId == request.auth.uid ||
+        (porteiro() && mesmoCondominio(resource.data.condominioId))
+      );
+      allow update: if morador()
+        && resource.data.moradorId == request.auth.uid
+        && request.resource.data.moradorId == resource.data.moradorId
+        && request.resource.data.condominioId == resource.data.condominioId
+        && request.resource.data.descricao is string
+        && request.resource.data.descricao.size() > 0
+        && request.resource.data.descricao.size() <= 300
+        && request.resource.data.get('codigoRastreio', '') is string
+        && request.resource.data.get('codigoRastreio', '').size() <= 150
+        && request.resource.data.get('transportadora', '') is string
+        && request.resource.data.get('transportadora', '').size() <= 120
+        && request.resource.data.get('previsao', '') is string
+        && request.resource.data.get('previsao', '').size() <= 120
+        && request.resource.data.get('atrasada', false) is bool
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['descricao','codigoRastreio','transportadora','previsao','atrasada','atualizadoEm']);
+      allow delete: if morador() && resource.data.moradorId == request.auth.uid;
+    }
+
+    match /solicitacoesExclusaoConta/{uid} {
+      allow get: if logado() && request.auth.uid == uid;
+      allow list, update, delete: if false;
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','status','criadoEm'])
+        && request.resource.data.uid == uid
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.criadoEm == request.time;
+    }
+    match /ocrLimites/{uid} { allow read, write: if false; }
+
+    match /notificacoes/{id} {
+      allow create: if logado()
+        && request.resource.data.condominioId is string
+        && request.resource.data.condominioId.size() > 0
+        && request.resource.data.mensagem is string
+        && request.resource.data.mensagem.size() > 0
+        && request.resource.data.mensagem.size() <= 1000
+        && (
+          (
+            porteiro()
+            && mesmoCondominio(request.resource.data.condominioId)
+            && request.resource.data.get('destinatarioTipo', 'morador') == 'morador'
+            && request.resource.data.moradorId is string
+            && usuarioExiste(request.resource.data.moradorId)
+            && (((request.resource.data.tipo in ['chegada', 'lembrete'])
+                && moradorNoCondominio(request.resource.data.moradorId, request.resource.data.condominioId)) ||
+              (request.resource.data.tipo == 'retirada'
+                && request.resource.data.encomendaId is string
+                && id == 'retirada_' + request.resource.data.encomendaId
+                && request.resource.data.referenciaId == request.resource.data.encomendaId
+                && get(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)).data.status == 'pendente'
+                && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)).data.status == 'retirada'
+                && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)).data.moradorId == request.resource.data.moradorId
+                && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)).data.condominioId == request.resource.data.condominioId
+                && getAfter(/databases/$(database)/documents/encomendas/$(request.resource.data.encomendaId)).data.retiradaPorId == request.auth.uid) ||
+              notificacaoVinculoValidaParaMorador())
+          ) ||
+          (
+            request.resource.data.destinatarioTipo == 'porteiro'
+            && request.resource.data.remetenteId == request.auth.uid
+            && request.resource.data.lidaPor is list
+            && request.resource.data.lidaPor.size() == 0
+            && (avisoSolicitacaoValidoParaPortaria() ||
+                avisoPrevisaoValidoParaPortaria() ||
+                avisoInteracaoEncomendaValidoParaPortaria())
+          ) ||
+          avisoDenunciaValidoParaPortaria(id) || avisoRespostaMuralValido()
+        );
+
+      allow read: if logado() && (
+        resource.data.moradorId == request.auth.uid ||
+        (porteiro()
+          && resource.data.get('destinatarioTipo', '') == 'porteiro'
+          && mesmoCondominio(resource.data.condominioId))
+      );
+
+      allow update: if logado() && (
+        (resource.data.moradorId == request.auth.uid
+          && request.resource.data.moradorId == resource.data.moradorId
+          && request.resource.data.condominioId == resource.data.condominioId
+          && request.resource.data.lida is bool
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida'])) ||
+        (porteiro()
+          && resource.data.get('destinatarioTipo', '') == 'porteiro'
+          && mesmoCondominio(resource.data.condominioId)
+          && request.resource.data.lidaPor is list
+          && request.resource.data.lidaPor.hasAll(resource.data.get('lidaPor', []))
+          && request.resource.data.lidaPor.toSet().difference(resource.data.get('lidaPor', []).toSet()).hasOnly([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lidaPor']))
+      );
+      allow delete: if morador() && resource.data.get('moradorId','') == request.auth.uid;
+    }
+
+    match /ocrLeituras/{id} {
+      allow create: if porteiro()
+        && request.resource.data.porteiroId == request.auth.uid
+        && request.resource.data.porteiroNome == perfil().get('nome', '')
+        && mesmoCondominio(request.resource.data.condominioId);
+      allow read: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow update, delete: if false;
+    }
+
+    match /ocrTestes/{id} {
+      allow create: if porteiro()
+        && request.resource.data.porteiroId == request.auth.uid
+        && request.resource.data.porteiroNome == perfil().get('nome', '')
+        && mesmoCondominio(request.resource.data.condominioId);
+      allow read: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow update, delete: if false;
+    }
+
+    match /auditoria/{id} {
+      allow create: if porteiro()
+        && request.resource.data.atorId == request.auth.uid
+        && request.resource.data.atorNome == perfil().get('nome', '')
+        && request.resource.data.acao is string
+        && request.resource.data.acao.size() > 0
+        && request.resource.data.acao.size() <= 80
+        && request.resource.data.get('detalhe', '') is string
+        && request.resource.data.get('detalhe', '').size() <= 500
+        && mesmoCondominio(request.resource.data.condominioId);
+      allow read: if logado() && (
+        (porteiro() && mesmoCondominio(resource.data.condominioId)) ||
+        (morador() && resource.data.moradorId == request.auth.uid)
+      );
+      allow update, delete: if false;
+    }
+
+    match /mural/{id} {
+      allow read: if logado() && mesmoCondominio(resource.data.condominioId);
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly([
+          'condominioId','autorId','autorNome','autorTipo','texto','criadoEm','criadoEmCliente',
+          'respostaParaId','respostaParaAutorId','respostaParaAutorNome','respostaParaAutorTipo','respostaParaTexto'
+        ])
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.autorId == request.auth.uid
+        && request.resource.data.autorNome == perfil().get('nome', '')
+        && request.resource.data.autorNome is string
+        && request.resource.data.autorNome.size() > 0
+        && request.resource.data.autorNome.size() <= 120
+        && request.resource.data.autorTipo == perfil().tipo
+        && !banidoNoMural(request.resource.data.condominioId, request.auth.uid)
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() > 0
+        && request.resource.data.texto.size() <= 1000
+        && (
+          !request.resource.data.keys().hasAny(['respostaParaId']) ||
+          (
+            request.resource.data.respostaParaId is string
+            && request.resource.data.respostaParaId.size() > 0
+            && request.resource.data.respostaParaAutorId is string
+            && request.resource.data.respostaParaAutorId.size() > 0
+            && request.resource.data.respostaParaAutorId != request.auth.uid
+            && exists(/databases/$(database)/documents/mural/$(request.resource.data.respostaParaId))
+            && get(/databases/$(database)/documents/mural/$(request.resource.data.respostaParaId)).data.condominioId == request.resource.data.condominioId
+            && get(/databases/$(database)/documents/mural/$(request.resource.data.respostaParaId)).data.autorId == request.resource.data.respostaParaAutorId
+            && request.resource.data.respostaParaAutorNome == get(/databases/$(database)/documents/mural/$(request.resource.data.respostaParaId)).data.autorNome
+            && request.resource.data.respostaParaAutorTipo == get(/databases/$(database)/documents/mural/$(request.resource.data.respostaParaId)).data.autorTipo
+            && request.resource.data.respostaParaTexto is string
+            && request.resource.data.respostaParaTexto.size() <= 180
+          )
+        );
+      allow update: if false;
+      allow delete: if logado()
+        && mesmoCondominio(resource.data.condominioId)
+        && (resource.data.autorId == request.auth.uid || porteiro());
+    }
+
+    match /muralDenuncias/{id} {
+      allow read: if logado() && resource.data.denuncianteId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /muralDenunciaAutores/{id} {
+      allow read: if logado() && resource.data.uid == request.auth.uid;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid','condominioId'])
+        && request.resource.data.uid == request.auth.uid
+        && mesmoCondominio(request.resource.data.condominioId)
+        && existsAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(id))
+        && getAfter(/databases/$(database)/documents/muralDenunciasAnonimas/$(id)).data.condominioId == request.resource.data.condominioId;
+      allow update, delete: if false;
+    }
+
+    match /muralDenunciasAnonimas/{id} {
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['condominioId','comentarioId','comentarioTexto','autorId','autorNome','autorTipo','motivo','detalhes','criadoEm','status'])
+        && mesmoCondominio(request.resource.data.condominioId)
+        && existsAfter(/databases/$(database)/documents/muralDenunciaAutores/$(id))
+        && getAfter(/databases/$(database)/documents/muralDenunciaAutores/$(id)).data.uid == request.auth.uid
+        && request.resource.data.autorId != request.auth.uid
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.motivo in ['Assédio','Preconceito ou discriminação','Conteúdo imoral ou impróprio','Ameaça ou violência','Spam ou propaganda','Ofensa','Outro motivo']
+        && request.resource.data.detalhes is string && request.resource.data.detalhes.size() <= 300
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.comentarioId is string
+        && exists(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId))
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.condominioId == request.resource.data.condominioId
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorId == request.resource.data.autorId
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorNome == request.resource.data.autorNome
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.autorTipo == request.resource.data.autorTipo
+        && get(/databases/$(database)/documents/mural/$(request.resource.data.comentarioId)).data.texto == request.resource.data.comentarioTexto;
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow get: if logado() && mesmoCondominio(resource.data.condominioId) && (
+        porteiro() || (exists(/databases/$(database)/documents/muralDenunciaAutores/$(id))
+          && get(/databases/$(database)/documents/muralDenunciaAutores/$(id)).data.uid == request.auth.uid));
+      allow update: if porteiro() && mesmoCondominio(resource.data.condominioId)
+        && request.resource.data.status in ['ignorada','publicacao_excluida','autor_banido','autor_desbanido']
+        && request.resource.data.resolvidoPorId == request.auth.uid
+        && request.resource.data.resolvidoPorNome == perfil().get('nome','')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvidaEm','resolvidoPorId','resolvidoPorNome']);
+      allow delete: if false;
+    }
+
+    match /muralBanidos/{id} {
+      allow get: if logado() && (
+        id == perfil().get('condominioId', '') + '_' + request.auth.uid ||
+        (resource != null && porteiro() && mesmoCondominio(resource.data.condominioId))
+      );
+      allow list: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow create, update: if porteiro()
+        && request.resource.data.keys().hasOnly([
+          'usuarioId','usuarioNome','condominioId','ativo','banidoPorId','banidoPorNome','atualizadoEm',
+          'banidoEm','desbanidoEm','desbanidoPorId','desbanidoPorNome'
+        ])
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.usuarioId is string
+        && usuarioNoCondominio(request.resource.data.usuarioId, request.resource.data.condominioId)
+        && request.resource.data.usuarioNome == get(/databases/$(database)/documents/usuarios/$(request.resource.data.usuarioId)).data.get('nome', '')
+        && request.resource.data.ativo is bool
+        && (
+          (request.resource.data.ativo == true
+            && request.resource.data.banidoPorId == request.auth.uid
+            && request.resource.data.banidoPorNome == perfil().get('nome', '')) ||
+          (request.resource.data.ativo == false
+            && request.resource.data.desbanidoPorId == request.auth.uid
+            && request.resource.data.desbanidoPorNome == perfil().get('nome', ''))
+        )
+        && id == request.resource.data.condominioId + '_' + request.resource.data.usuarioId;
+      allow delete: if false;
+    }
+
+    match /muralBanimentosPublicos/{id} {
+      allow read: if logado() && mesmoCondominio(resource.data.condominioId);
+      allow create, update: if porteiro()
+        && request.resource.data.keys().hasOnly(['usuarioId','usuarioNome','condominioId','ativo','atualizadoEm'])
+        && mesmoCondominio(request.resource.data.condominioId)
+        && request.resource.data.usuarioId is string
+        && request.resource.data.usuarioId.size() > 0
+        && usuarioNoCondominio(request.resource.data.usuarioId, request.resource.data.condominioId)
+        && request.resource.data.usuarioNome == get(/databases/$(database)/documents/usuarios/$(request.resource.data.usuarioId)).data.get('nome', '')
+        && request.resource.data.usuarioNome is string
+        && request.resource.data.usuarioNome.size() > 0
+        && request.resource.data.ativo is bool
+        && id == request.resource.data.condominioId + '_' + request.resource.data.usuarioId;
+      allow delete: if false;
+    }
+
+    match /logsOCR/{id} {
+      allow read: if porteiro() && mesmoCondominio(resource.data.condominioId);
+      allow write: if false;
+    }
+  }
+}
